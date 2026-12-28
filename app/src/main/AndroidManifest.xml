@@ -92,7 +92,7 @@
 
         <receiver
             android:name=".widget.SteadyPaceSummaryWidgetProvider"
-            android:exported="false"
+            android:exported="true"
             android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
