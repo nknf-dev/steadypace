@@ -20,6 +20,12 @@ SteadyPace: Gentle Meal Coach is licensed under **GNU GPL-3.0-or-later** (see `L
 - **JetBrains Mono**, **Outfit** & **Plus Jakarta Sans** (`app/src/main/res/font/*.ttf`)
   - License: **SIL Open Font License (OFL) v1.1** — https://scripts.sil.org/OFL
 
+## Bundled Artwork & Graphics
+
+- **App illustrations & brand marks** (`app/src/main/res/drawable/ic_equilibre_mark_1798388840240.jpg`, `app/src/main/res/drawable/img_ebm_hero_1798388840456.jpg`)
+  - Origin: AI-generated assets created for SteadyPace by the project author
+  - License: **CC0 1.0 Universal (Public Domain Dedication)** — https://creativecommons.org/publicdomain/zero/1.0/
+
 ## Open-Source Libraries (100 % FOSS Runtime Classpath)
 
 All runtime Android dependencies are strictly open-source (zero Firebase, zero Google Play Services, zero ML Kit, zero telemetry/analytics SDKs):
