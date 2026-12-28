@@ -218,21 +218,6 @@ fun SamsungHealthCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (state.canInstallFromPlayStore) {
-                        OutlinedButton(
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(HealthConnectManager.buildInstallPlayStoreIntent(context))
-                                }
-                            },
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.height(48.dp)
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(s.hcInstallPlayStore)
-                        }
-                    }
                 }
 
                 HealthConnectAvailability.AVAILABLE -> {

@@ -17,7 +17,7 @@ SteadyPace: Gentle Meal Coach is licensed under **GNU GPL-3.0-or-later** (see `L
 
 ## Bundled Typography
 
-- **Fraunces** & **Plus Jakarta Sans** (`app/src/main/res/font/*.ttf`)
+- **JetBrains Mono**, **Outfit** & **Plus Jakarta Sans** (`app/src/main/res/font/*.ttf`)
   - License: **SIL Open Font License (OFL) v1.1** — https://scripts.sil.org/OFL
 
 ## Open-Source Libraries (100 % FOSS Runtime Classpath)
@@ -30,5 +30,5 @@ All runtime Android dependencies are strictly open-source (zero Firebase, zero G
 - **AndroidX WorkManager (local reminders & background Health Connect sync)** — Apache License 2.0
 - **AndroidX Health Connect Client (`androidx.health.connect:connect-client`)** — Apache License 2.0
 - **OkHttp (`com.squareup.okhttp3:okhttp`)** — Apache License 2.0 (used for optional opt-in BYOK AI HTTP requests)
-- **Coil Compose (`io.coil-kt.coil3`)** — Apache License 2.0
+- **Coil Compose (`io.coil-kt:coil-compose` 2.7.0)** — Apache License 2.0
 - **Barcode Scanning Integration**: External FOSS Intent (`com.google.zxing.client.android.SCAN`) compatible with ZXing / Binary Eye / SecScanQR (zero proprietary camera SDK bundled).

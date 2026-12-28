@@ -279,7 +279,6 @@ class AppStrings(
     val hcPaused: String get() = str(R.string.hc_paused)
     val hcConnectCta: String get() = str(R.string.hc_connect_cta)
     val hcRefreshCd: String get() = str(R.string.hc_refresh_cd)
-    val hcInstallPlayStore: String get() = str(R.string.hc_install_play_store)
     val hcConnectDescription: String get() = str(R.string.hc_connect_description)
     val hcAlreadyGrantedPaused: String get() = str(R.string.hc_already_granted_paused)
     val hcReactivateBtn: String get() = str(R.string.hc_reactivate_btn)

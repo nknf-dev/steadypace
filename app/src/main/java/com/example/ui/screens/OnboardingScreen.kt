@@ -923,24 +923,6 @@ fun OnboardingScreen(
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
-                                                    if (healthConnectState.canInstallFromPlayStore) {
-                                                        OutlinedButton(
-                                                            onClick = {
-                                                                runCatching {
-                                                                    context.startActivity(
-                                                                        HealthConnectManager.buildInstallPlayStoreIntent(context)
-                                                                    )
-                                                                }
-                                                            },
-                                                            shape = MaterialTheme.shapes.medium,
-                                                            contentPadding = PaddingValues(horizontal = 14.dp),
-                                                            modifier = Modifier.height(48.dp)
-                                                        ) {
-                                                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                                                            Spacer(modifier = Modifier.width(6.dp))
-                                                            Text(s.hcInstallPlayStore, maxLines = 1, softWrap = false)
-                                                        }
-                                                    }
                                                 }
                                             }
 

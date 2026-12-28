@@ -8,3 +8,4 @@ Fonctionnalités clés :
 • Coach EBM 100 % local + IA BYOK optionnelle : le moteur de coaching local fonctionne entièrement hors-ligne. Si vous le souhaitez, vous pouvez activer l'option BYOK (désactivée par défaut) pour connecter votre propre clé API (Gemini REST, API compatible OpenAI) ou un serveur local Ollama.
 • Health Connect (AOSP) : synchronisation optionnelle des pas, séances et pesées sans SDK propriétaire.
 • Export et sauvegarde : export JSON/CSV et import local via le sélecteur de fichiers Android (SAF).
+• Disponible en anglais, français et espagnol.

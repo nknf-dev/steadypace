@@ -128,7 +128,6 @@
     <string name="hc_paused">Health Connect en pausa</string>
     <string name="hc_connect_cta">Conectar Health Connect</string>
     <string name="hc_refresh_cd">Sincronizar Health Connect</string>
-    <string name="hc_install_play_store">Instalar Health Connect</string>
     <string name="hc_connect_description">Sincroniza automáticamente tus pasos, calorías activas, entrenamientos y pesajes mediante Health Connect.</string>
     <string name="hc_already_granted_paused">Permisos concedidos. Reanuda la sincronización cuando quieras.</string>
     <string name="hc_reactivate_btn">Reanudar sincronización</string>

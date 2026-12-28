@@ -998,15 +998,13 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 HealthConnectAvailability.UNAVAILABLE -> {
                     _healthConnectState.value = HealthConnectSyncState(
                         availability = availability,
-                        unavailableReason = s.vmHcUnavailableAosp,
-                        canInstallFromPlayStore = false
+                        unavailableReason = s.vmHcUnavailableAosp
                     )
                 }
                 HealthConnectAvailability.UPDATE_OR_INSTALL_REQUIRED -> {
                     _healthConnectState.value = HealthConnectSyncState(
                         availability = availability,
-                        unavailableReason = s.vmHcUpdateRequired,
-                        canInstallFromPlayStore = false
+                        unavailableReason = s.vmHcUpdateRequired
                     )
                 }
                 HealthConnectAvailability.AVAILABLE -> {
@@ -1025,7 +1023,6 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                     _healthConnectState.value = _healthConnectState.value.copy(
                         availability = availability,
                         unavailableReason = null,
-                        canInstallFromPlayStore = false,
                         permissionGranted = hasRead,
                         enabledByUser = userEnabled,
                         writeNutritionGranted = writeGranted,

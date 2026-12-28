@@ -126,7 +126,6 @@ data class HealthConnectIncrementalSyncResult(
 data class HealthConnectSyncState(
     val availability: HealthConnectAvailability = HealthConnectAvailability.CHECKING,
     val unavailableReason: String? = null,
-    val canInstallFromPlayStore: Boolean = false,
     val permissionGranted: Boolean = false,
     val enabledByUser: Boolean = true,
     val writeNutritionGranted: Boolean = false,
@@ -920,13 +919,6 @@ object HealthConnectManager {
         if (PERM_READ_WEIGHT in granted) add(WeightRecord::class)
         if (PERM_READ_SLEEP in granted) add(SleepSessionRecord::class)
         if (PERM_READ_HYDRATION in granted) add(HydrationRecord::class)
-    }
-
-    fun buildInstallPlayStoreIntent(context: Context): Intent = Intent(Intent.ACTION_VIEW).apply {
-        setPackage("com.android.vending")
-        data = Uri.parse("market://details?id=$HEALTH_CONNECT_PROVIDER_PACKAGE&url=healthconnect%3A%2F%2Fonboarding")
-        putExtra("overlay", true)
-        putExtra("callerId", context.packageName)
     }
 
     fun buildOpenHealthConnectSettingsIntent(): Intent =

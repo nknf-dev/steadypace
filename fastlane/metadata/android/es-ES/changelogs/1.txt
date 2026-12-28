@@ -1,0 +1,5 @@
+Versión 1.0 (100 % FOSS / F-Droid):
+- Eliminación completa de dependencias propietarias (cero Firebase, cero Google Play Services, cero rastreadores).
+- Coach EBM local sin conexión activado por defecto, con Modo Bienestar Neutro (anti-TCA).
+- Cliente IA BYOK opcional (desactivado por defecto) vía OkHttp para Gemini REST, OpenAI u Ollama local.
+- Tabla local CIQUAL (ANSES), búsqueda Open Food Facts, escáner ZXing FOSS, Health Connect e interfaz en inglés, francés y español.

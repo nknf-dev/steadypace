@@ -8,3 +8,4 @@ Key features:
 • Local EBM Coach + optional BYOK AI: the built-in local coaching engine works completely offline. Optionally, you can enable BYOK in Settings (disabled by default) to connect your own API key (Gemini REST, OpenAI-compatible) or a local Ollama server.
 • Health Connect (AOSP): optional local sync for steps, workouts, and weigh-ins with zero proprietary SDKs.
 • Full data ownership: local JSON/CSV export and restore via Android Storage Access Framework (SAF).
+• Available in English, French, and Spanish.
