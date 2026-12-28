@@ -45,6 +45,40 @@ Perform these final steps on your public Git repository before creating the `v1.
    - Capture phone screenshots into `fastlane/metadata/android/{en-US,fr-FR,es-ES}/images/phoneScreenshots/` (`1.png`, `2.png`, ...) and remove `.gitkeep`.
    - Optionally add a 512×512 PNG `icon.png` in `fastlane/metadata/android/{en-US,fr-FR,es-ES}/images/`.
 4. **Verify clean release build and tag**:
-   ```bash
-   ./gradlew :app:testDebugUnitTest :app:assembleRelease
-   git tag v1.0 && git push origin v1.0
+
+        ./gradlew :app:testDebugUnitTest :app:assembleRelease
+        git tag v1.0 && git push origin v1.0
+
+## 5. Reference `fdroiddata` Metadata Recipe (`metadata/io.github.nknfdev.steadypace.yml`)
+
+    Categories:
+      - Sports & Health
+    License: GPL-3.0-or-later
+    AuthorName: SteadyPace Contributors
+    SourceCode: https://github.com/nknf-dev/steadypace
+    IssueTracker: https://github.com/nknf-dev/steadypace/issues
+    Changelog: https://github.com/nknf-dev/steadypace/releases
+
+    AntiFeatures:
+      NonFreeNet:
+        en-US: Optional BYOK AI mode (disabled by default) can connect to user-configured proprietary cloud LLM APIs in addition to local Ollama.
+        fr-FR: Le mode IA BYOK optionnel (désactivé par défaut) peut se connecter à des API LLM cloud propriétaires configurées par l'utilisateur, en plus d'Ollama en local.
+        es-ES: El modo IA BYOK opcional (desactivado por defecto) puede conectarse a API LLM en la nube propietarias configuradas por el usuario, además de Ollama local.
+
+    AutoName: SteadyPace
+
+    RepoType: git
+    Repo: https://github.com/nknf-dev/steadypace.git
+
+    Builds:
+      - versionName: '1.0'
+        versionCode: 1
+        commit: v1.0
+        subdir: app
+        gradle:
+          - yes
+
+    AutoUpdateMode: Version
+    UpdateCheckMode: Tags
+    CurrentVersion: '1.0'
+    CurrentVersionCode: 1
