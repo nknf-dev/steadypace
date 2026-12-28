@@ -14,7 +14,7 @@ This document summarizes the F-Droid compliance architecture of **SteadyPace: Ge
 
 - **Default behavior (out of the box)**: 100 % local and offline-capable. `LocalCoachFallbackEngine` handles coaching directly on-device with zero network calls, zero API keys, and zero telemetry.
 - **Optional BYOK (Bring Your Own Key)**: Disabled by default in Settings. If the user explicitly enables it and enters their own endpoint/key, the app sends HTTP requests via OkHttp (Apache-2.0) to either:
-  - A **local Ollama** instance (`http://127.0.0.1:11434/v1` — 100 % local, zero cloud).
+  - A **local Ollama** instance (`[http://127.0.0.1:11434/v1](http://127.0.0.1:11434/v1)` — 100 % local, zero cloud).
   - A user-chosen **Gemini REST** or **OpenAI-compatible** HTTPS endpoint.
 - **F-Droid Anti-Features**:
   - No `Tracking`, no `Ads`, no `NonFreeDep`, no `NonFreeAssets`, no `NonFreeAdd`.
@@ -36,49 +36,56 @@ This document summarizes the F-Droid compliance architecture of **SteadyPace: Ge
 
 Perform these final steps on your public Git repository before creating the `v1.0` tag:
 
-1. **Lock Gradle wrapper integrity**:
-   - Add `distributionSha256Sum` to `gradle/wrapper/gradle-wrapper.properties` and verify that SDK / AGP / Kotlin / Gradle versions are supported by Debian F-Droid buildservers.
-2. **Clean up unused catalog entries and non-source workspace artifacts**:
-   - Remove unused entries in `gradle/libs.versions.toml` (`camera-*`, `retrofit`, `moshi`, `accompanist-permissions`, `datastore-preferences`).
+1. **Fix Android 12+ widget receiver export**:
+   - Set `android:exported="true"` on `SteadyPaceSummaryWidgetProvider` in `app/src/main/AndroidManifest.xml` (required for `APPWIDGET_UPDATE` when `targetSdk >= 31`).
+2. **Lock Gradle wrapper integrity & verify SDK support**:
+   - Add `distributionSha256Sum` to `gradle/wrapper/gradle-wrapper.properties` and verify that SDK 37 / AGP 9.1.1 / Kotlin 2.4.21 / Gradle 9.3.1 are supported by Debian F-Droid buildservers.
+3. **Clean up unused catalog entries, verify asset licenses & remove workspace artifacts**:
+   - Remove unused entries in `gradle/libs.versions.toml` (`camera-*`, `retrofit`, `converter-moshi`, `moshi-*`, `accompanist-permissions`, `logging-interceptor`, `datastore-preferences`, `navigation-compose`).
+   - Document the authorship and free license of `ic_equilibre_mark_1798388840240.jpg` and `img_ebm_hero_1798388840456.jpg` in `NOTICE.md`.
    - Remove `metadata.json` (and any local keystore or workspace notes) from the public repository.
-3. **Add store screenshots & icon**:
+4. **Add store screenshots & icon**:
    - Capture phone screenshots into `fastlane/metadata/android/{en-US,fr-FR,es-ES}/images/phoneScreenshots/` (`1.png`, `2.png`, ...) and remove `.gitkeep`.
    - Optionally add a 512×512 PNG `icon.png` in `fastlane/metadata/android/{en-US,fr-FR,es-ES}/images/`.
-4. **Verify clean release build and tag**:
+5. **Verify clean release build and tag**:
 
-        ./gradlew :app:testDebugUnitTest :app:assembleRelease
-        git tag v1.0 && git push origin v1.0
+```bash
+./gradlew :app:testDebugUnitTest :app:assembleRelease
+git tag v1.0 && git push origin v1.0
+```
 
 ## 5. Reference `fdroiddata` Metadata Recipe (`metadata/io.github.nknfdev.steadypace.yml`)
 
-    Categories:
-      - Sports & Health
-    License: GPL-3.0-or-later
-    AuthorName: SteadyPace Contributors
-    SourceCode: https://github.com/nknf-dev/steadypace
-    IssueTracker: https://github.com/nknf-dev/steadypace/issues
-    Changelog: https://github.com/nknf-dev/steadypace/releases
+```yaml
+Categories:
+  - Sports & Health
+License: GPL-3.0-or-later
+AuthorName: SteadyPace Contributors
+SourceCode: https://github.com/nknf-dev/steadypace
+IssueTracker: https://github.com/nknf-dev/steadypace/issues
+Changelog: https://github.com/nknf-dev/steadypace/releases
 
-    AntiFeatures:
-      NonFreeNet:
-        en-US: Optional BYOK AI mode (disabled by default) can connect to user-configured proprietary cloud LLM APIs in addition to local Ollama.
-        fr-FR: Le mode IA BYOK optionnel (désactivé par défaut) peut se connecter à des API LLM cloud propriétaires configurées par l'utilisateur, en plus d'Ollama en local.
-        es-ES: El modo IA BYOK opcional (desactivado por defecto) puede conectarse a API LLM en la nube propietarias configuradas por el usuario, además de Ollama local.
+AntiFeatures:
+  NonFreeNet:
+    en-US: Optional BYOK AI mode (disabled by default) can connect to user-configured proprietary cloud LLM APIs in addition to local Ollama.
+    fr-FR: Le mode IA BYOK optionnel (désactivé par défaut) peut se connecter à des API LLM cloud propriétaires configurées par l'utilisateur, en plus d'Ollama en local.
+    es-ES: El modo IA BYOK opcional (desactivado por defecto) puede conectarse a API LLM en la nube propietarias configuradas por el usuario, además de Ollama local.
 
-    AutoName: SteadyPace
+AutoName: SteadyPace
 
-    RepoType: git
-    Repo: https://github.com/nknf-dev/steadypace.git
+RepoType: git
+Repo: https://github.com/nknf-dev/steadypace.git
 
-    Builds:
-      - versionName: '1.0'
-        versionCode: 1
-        commit: v1.0
-        subdir: app
-        gradle:
-          - yes
+Builds:
+  - versionName: '1.0'
+    versionCode: 1
+    commit: v1.0
+    subdir: app
+    gradle:
+      - yes
 
-    AutoUpdateMode: Version
-    UpdateCheckMode: Tags
-    CurrentVersion: '1.0'
-    CurrentVersionCode: 1
+AutoUpdateMode: Version v%v
+UpdateCheckMode: Tags
+CurrentVersion: '1.0'
+CurrentVersionCode: 1
+```
