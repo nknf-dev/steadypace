@@ -52,7 +52,7 @@ import com.example.domain.SmoothedWeightPoint
 import kotlin.math.max
 import kotlin.math.min
 
-fun formatEpochDayShort(epochDay: Long, lang: AppLanguage = AppLanguage.FR): String =
+fun formatEpochDayShort(epochDay: Long, lang: AppLanguage = AppLanguage.EN): String =
     LocaleFormatters.formatEpochDayShort(epochDay, lang)
 
 /**
@@ -180,7 +180,6 @@ fun WeightTrendChart(
     modifier: Modifier = Modifier
 ) {
     val s = LocalAppStrings.current
-    val isEn = s.lang == AppLanguage.EN
     val emaColor = MaterialTheme.colorScheme.primary
     val rawDotColor = MaterialTheme.colorScheme.secondary
     val avgColor = MaterialTheme.colorScheme.tertiary
@@ -204,10 +203,10 @@ fun WeightTrendChart(
                 ) {
                     Text(
                         text = if (singlePoint == null) {
-                            if (isEn) "EMA trend pending" else "Courbe EMA en attente"
+                            s.chartEmaPending
                         } else {
                             val formatted = LocaleFormatters.format1(singlePoint.rawWeightKg, s.lang)
-                            if (isEn) "Baseline: $formatted\u00A0kg" else "Point initial : $formatted\u00A0kg"
+                            s.chartEmaBaseline(formatted)
                         },
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.SemiBold,
@@ -216,11 +215,7 @@ fun WeightTrendChart(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     StatusDotText(
-                        text = if (singlePoint == null) {
-                            if (isEn) "0 / 2 weigh-ins" else "0 / 2 pesées"
-                        } else {
-                            if (isEn) "1 / 2 weigh-ins" else "1 / 2 pesées"
-                        },
+                        text = if (singlePoint == null) s.chartWeighinsZero else s.chartWeighinsOne,
                         dotColor = MaterialTheme.colorScheme.tertiary,
                         textColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -234,11 +229,9 @@ fun WeightTrendChart(
                         .semantics {
                             contentDescription = if (singlePoint != null) {
                                 val w = LocaleFormatters.format1(singlePoint.rawWeightKg, s.lang)
-                                if (isEn) "EMA chart preview with 1 baseline weigh-in at $w kg, awaiting a second point."
-                                else "Aperçu de la courbe EMA avec 1 pesée initiale à $w kg, en attente d'un deuxième point."
+                                s.chartPreviewOneCd(w)
                             } else {
-                                if (isEn) "EMA chart preview awaiting your first weigh-in."
-                                else "Aperçu pédagogique de la courbe EMA en attente de votre première pesée."
+                                s.chartPreviewZeroCd
                             }
                         }
                 ) {
@@ -291,11 +284,7 @@ fun WeightTrendChart(
                 val nextExpectedLabel = singlePoint?.let { formatEpochDayShort(it.dateEpochDay + 1L, s.lang) }
                 Text(
                     text = if (singlePoint != null && nextExpectedLabel != null) {
-                        if (isEn) {
-                            "Awaiting a 2nd morning weigh-in (from $nextExpectedLabel) to plot your smoothed EMA trend."
-                        } else {
-                            "En attente d'un 2e point (dès le $nextExpectedLabel, à jeun au réveil) pour tracer la courbe lissée EMA."
-                        }
+                        s.chartAwaitingSecond(nextExpectedLabel)
                     } else {
                         s.weightChartEmpty
                     },
@@ -320,7 +309,7 @@ fun WeightTrendChart(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 LegendDot(color = emaColor, label = s.weightChartLegendEma)
                 LegendDot(color = rawDotColor, label = s.weightChartLegendRaw)
-                LegendDot(color = avgColor, label = if (isEn) "7d avg" else "Moy. 7j")
+                LegendDot(color = avgColor, label = s.weightChartLegend7dAvg)
             }
             Text(
                 text = "${LocaleFormatters.format1(points.last().emaWeightKg, s.lang)}\u00A0kg",
@@ -338,11 +327,7 @@ fun WeightTrendChart(
                 .semantics {
                     val emaStr = LocaleFormatters.format1(points.last().emaWeightKg, s.lang)
                     val rawStr = LocaleFormatters.format1(points.last().rawWeightKg, s.lang)
-                    contentDescription = if (isEn) {
-                        "Weight trend chart: latest EMA $emaStr kg, latest raw weight $rawStr kg across ${points.size} weigh-ins."
-                    } else {
-                        "Graphique d'évolution du poids : dernière tendance lissée EMA $emaStr kg, dernier poids brut $rawStr kg sur ${points.size} pesées."
-                    }
+                    contentDescription = s.chartWeightCd(emaStr, rawStr, points.size)
                 }
         ) {
             val padLeft = 8.dp.toPx()
@@ -451,14 +436,13 @@ fun CalorieAdherenceChart(
     modifier: Modifier = Modifier
 ) {
     val s = LocalAppStrings.current
-    val isEn = s.lang == AppLanguage.EN
     val barColor = MaterialTheme.colorScheme.primary
     val overColor = MaterialTheme.colorScheme.secondary
     val targetLineColor = MaterialTheme.colorScheme.tertiary
 
     if (dailyTotals.isEmpty()) {
         Text(
-            text = if (isEn) "Log meals to display daily calorie consistency." else "Journalisez vos repas pour visualiser l'adhérence calorique quotidienne.",
+            text = s.chartCalorieEmpty,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = modifier
@@ -473,8 +457,8 @@ fun CalorieAdherenceChart(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            LegendDot(color = barColor, label = if (isEn) "On target (±12%)" else "Dans la cible (±12 %)")
-            LegendDot(color = targetLineColor, label = if (isEn) "Target $targetKcal kcal" else "Cible $targetKcal kcal")
+            LegendDot(color = barColor, label = s.chartCalorieOnTarget)
+            LegendDot(color = targetLineColor, label = s.chartCalorieTarget(targetKcal))
         }
         Spacer(modifier = Modifier.height(8.dp))
         Canvas(
@@ -483,11 +467,7 @@ fun CalorieAdherenceChart(
                 .height(130.dp)
                 .semantics {
                     val avg = dailyTotals.map { it.second }.average().toInt()
-                    contentDescription = if (isEn) {
-                        "Calorie consistency chart over ${dailyTotals.size} days: average $avg kcal for a $targetKcal kcal target."
-                    } else {
-                        "Graphique d'adhérence calorique sur ${dailyTotals.size} jours : moyenne $avg kcal pour une cible de $targetKcal kcal."
-                    }
+                    contentDescription = s.chartCalorieCd(dailyTotals.size, avg, targetKcal)
                 }
         ) {
             val count = dailyTotals.size.coerceAtLeast(1)

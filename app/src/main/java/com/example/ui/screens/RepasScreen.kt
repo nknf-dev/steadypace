@@ -290,7 +290,7 @@ fun RepasScreen(
                     val dayKcal = uiState.selectedDayMeals.sumOf { it.caloriesKcal }
                     val dayProt = uiState.selectedDayMeals.sumOf { it.proteinG }.roundToInt()
                     val dayFiber = uiState.selectedDayMeals.sumOf { it.fiberG }.roundToInt()
-                    val mealUnit = if (s.lang == AppLanguage.EN) "meals" else "repas"
+                    val mealUnit = s.mealsUnit
                     Text(
                         text = if (neutralMode) {
                             "${uiState.selectedDayMeals.size}\u00A0$mealUnit • $dayProt\u00A0g ${s.protShort} • $dayFiber\u00A0g ${s.fiberShort}"
@@ -371,7 +371,7 @@ fun RepasScreen(
                                 Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = if (s.lang == AppLanguage.EN) "BYOK" else "BYOK",
+                                    text = s.byokChipLabel,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -389,11 +389,7 @@ fun RepasScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = if (s.lang == AppLanguage.EN) {
-                                        "Optional in FOSS mode (disabled by default): use local CIQUAL / Open Food Facts / barcode below, or enable your own AI key (Gemini, OpenAI, or local Ollama) in Settings."
-                                    } else {
-                                        "Optionnel en mode FOSS (désactivé par défaut) : utilisez CIQUAL / Open Food Facts / code-barres ci-dessous, ou configurez votre propre clé IA (Gemini, OpenAI ou Ollama local) dans Paramètres."
-                                    },
+                                    text = s.byokMealsDisabledNotice,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -695,7 +691,7 @@ fun RepasScreen(
                 BarcodeLookupStatusCard(
                     state = barcodeLookupState,
                     onFallbackToGemini = { code ->
-                        aiMealPrompt = if (s.lang == AppLanguage.EN) "Product barcode $code" else "Produit code-barres $code"
+                        aiMealPrompt = s.barcodeProductPrompt(code)
                         onDismissBarcodeLookupState()
                         coroutineScope.launch { listState.animateScrollToItem(2) }
                     },
@@ -790,7 +786,7 @@ fun RepasScreen(
                                 text = buildString {
                                     if (!neutralMode) append("${meal.caloriesKcal}\u00A0kcal • ")
                                     append("P ${meal.proteinG.roundToInt()}\u00A0g • F ${meal.fiberG.roundToInt()}\u00A0g • ${meal.portionGrams.roundToInt()}\u00A0g")
-                                    if (meal.aiEstimated) append(if (s.lang == AppLanguage.EN) " • AI" else " • IA")
+                                    if (meal.aiEstimated) append(s.aiBadgeSuffix)
                                 },
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1531,7 +1527,7 @@ private fun CustomManualMealDialog(
                         MealEntry(
                             dateEpochDay = currentEpochDay(),
                             mealType = mealType,
-                            name = name.trim().ifEmpty { if (s.lang == AppLanguage.EN) "Manual meal" else "Repas manuel" },
+                            name = name.trim().ifEmpty { s.manualMealDefaultName },
                             portionGrams = grams,
                             householdMeasure = "${grams.roundToInt()} g",
                             caloriesKcal = previewKcal,

@@ -5,7 +5,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class ScientificEngineTest {
 
     @Test
@@ -370,6 +375,12 @@ class ScientificEngineTest {
         val enRapid = enAlerts.firstOrNull { it.severity == AlertSeverity.WARNING && it.title.contains("Rapid weight loss") }
         assertNotNull("Pace > 1.0%/wk must trigger EN rapid weight loss warning", enRapid)
         assertTrue("EN alert message must reference 1.0%/week", enRapid!!.message.contains("1.0%/week"))
+
+        val profileEs = profileFr.copy(appLanguage = AppLanguage.ES)
+        val esAlerts = ScientificEngine.evaluateSafetyGuardrails(profileEs, rapidSmoothed, adaptiveFr)
+        val esRapid = esAlerts.firstOrNull { it.severity == AlertSeverity.WARNING && it.title.contains("Pérdida rápida") }
+        assertNotNull("Pace > 1.0%/wk must trigger ES rapid weight loss warning", esRapid)
+        assertTrue("ES alert message must reference 1,0%/semana", esRapid!!.message.contains("1,0%/semana"))
 
         // 0.85% / week over 14 days (below 1.0% threshold) -> no warning
         val safeSmoothed = listOf(

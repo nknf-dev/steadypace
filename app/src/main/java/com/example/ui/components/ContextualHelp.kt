@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,7 +24,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.domain.AppLanguage
+import com.example.domain.AppResourceStrings
 import com.example.domain.LocalAppStrings
 
 data class GlossaryEntry(
@@ -32,106 +35,80 @@ data class GlossaryEntry(
     val whyItMatters: String
 )
 
+private data class GlossaryResourceSpec(
+    @StringRes val titleRes: Int,
+    @StringRes val defRes: Int,
+    @StringRes val whyRes: Int
+)
+
 object FrenchGlossary {
-    val entries: Map<String, GlossaryEntry> = mapOf(
-        "HEALTH_CONNECT" to GlossaryEntry(
-            title = "Samsung Health via Health Connect",
-            shortDefinition = "Passerelle officielle d'Android permettant à Samsung Health de partager vos pas, calories actives, séances et pesées en toute confidentialité.",
-            whyItMatters = "Vos données restent sur votre appareil et se synchronisent automatiquement sans double saisie."
+    private val specs: Map<String, GlossaryResourceSpec> = mapOf(
+        "HEALTH_CONNECT" to GlossaryResourceSpec(
+            R.string.glossary_hc_title,
+            R.string.glossary_hc_def,
+            R.string.glossary_hc_why
         ),
-        "TDEE" to GlossaryEntry(
-            title = "TDEE — Dépense énergétique totale",
-            shortDefinition = "Nombre total de calories brûlées en 24 h (métabolisme de repos + digestion + mouvements quotidiens + sport).",
-            whyItMatters = "Sert de repère pour ajuster un déficit modéré sans fatigue excessive. Il s'affine automatiquement avec vos données réelles."
+        "TDEE" to GlossaryResourceSpec(
+            R.string.glossary_tdee_title,
+            R.string.glossary_tdee_def,
+            R.string.glossary_tdee_why
         ),
-        "EMA" to GlossaryEntry(
-            title = "EMA — Courbe de poids lissée",
-            shortDefinition = "Moyenne mobile exponentielle : elle lisse les variations quotidiennes de la balance en donnant plus de poids aux jours récents.",
-            whyItMatters = "Filtre le bruit normal de l'eau, du sel, du glycogène ou du cycle hormonal pour révéler votre vraie tendance."
+        "EMA" to GlossaryResourceSpec(
+            R.string.glossary_ema_title,
+            R.string.glossary_ema_def,
+            R.string.glossary_ema_why
         ),
-        "NEAT" to GlossaryEntry(
-            title = "NEAT — Mouvement quotidien hors sport",
-            shortDefinition = "Toute l'énergie dépensée en dehors des séances de sport : marche, escaliers, tâches ménagères, déplacements.",
-            whyItMatters = "Souvent le levier le plus simple et durable pour soutenir la dépense énergétique sans augmenter la faim."
+        "NEAT" to GlossaryResourceSpec(
+            R.string.glossary_neat_title,
+            R.string.glossary_neat_def,
+            R.string.glossary_neat_why
         ),
-        "IMC" to GlossaryEntry(
-            title = "IMC — Indice de masse corporelle",
-            shortDefinition = "Rapport poids (kg) divisé par la taille au carré (m²). Repère statistique de population, non suffisant à lui seul.",
-            whyItMatters = "Ne distingue pas le muscle de la masse grasse, mais aide à déclencher des garde-fous de sécurité si l'IMC est bas (< 18,5)."
+        "IMC" to GlossaryResourceSpec(
+            R.string.glossary_bmi_title,
+            R.string.glossary_bmi_def,
+            R.string.glossary_bmi_why
         ),
-        "TCA" to GlossaryEntry(
-            title = "TCA — Mode bien-être neutre",
-            shortDefinition = "Mode protecteur pensé pour les personnes ayant des antécédents de troubles des conduites alimentaires ou souhaitant éviter le comptage strict.",
-            whyItMatters = "Masque calories, déficit et courbe de poids sur tous les onglets pour privilégier satiété, sommeil et sérénité."
+        "TCA" to GlossaryResourceSpec(
+            R.string.glossary_tca_title,
+            R.string.glossary_tca_def,
+            R.string.glossary_tca_why
         ),
-        "SI_ALORS" to GlossaryEntry(
-            title = "Règle SI-ALORS (intention d'implémentation)",
-            shortDefinition = "Stratégie comportementale validée : associer à l'avance un déclencheur concret (« SI... ») à une action simple (« ALORS... »).",
-            whyItMatters = "Réduit la fatigue décisionnelle lors d'une envie soudaine ou d'une journée chargée."
+        "SI_ALORS" to GlossaryResourceSpec(
+            R.string.glossary_ifthen_title,
+            R.string.glossary_ifthen_def,
+            R.string.glossary_ifthen_why
         ),
-        "NOVA4" to GlossaryEntry(
-            title = "NOVA 4 — Aliments ultra-transformés",
-            shortDefinition = "Produits industriels formulés avec additifs, arômes ou sucres/graisses raffinés, souvent peu rassasiants à calories égales.",
-            whyItMatters = "Les limiter en douceur au profit d'aliments bruts soutient naturellement la satiété."
+        "NOVA4" to GlossaryResourceSpec(
+            R.string.glossary_nova4_title,
+            R.string.glossary_nova4_def,
+            R.string.glossary_nova4_why
         ),
-        "PLATEAU" to GlossaryEntry(
-            title = "Plateau pondéral",
-            shortDefinition = "Stabilité de la tendance EMA (variation ≤ 0,25 kg) sur au moins 14 jours malgré un déficit prévu et un suivi régulier.",
-            whyItMatters = "Un vrai plateau se distingue des fluctuations d'eau : il invite à vérifier calmement les portions denses, les pas quotidiens (NEAT) et le sommeil avant tout ajustement."
+        "PLATEAU" to GlossaryResourceSpec(
+            R.string.glossary_plateau_title,
+            R.string.glossary_plateau_def,
+            R.string.glossary_plateau_why
         )
     )
 
-    private val entriesEn: Map<String, GlossaryEntry> = mapOf(
-        "HEALTH_CONNECT" to GlossaryEntry(
-            title = "Samsung Health via Health Connect",
-            shortDefinition = "Android's official privacy-first bridge letting Samsung Health share steps, active calories, workouts, and weigh-ins locally.",
-            whyItMatters = "Data stays on your device and syncs automatically without double counting."
-        ),
-        "TDEE" to GlossaryEntry(
-            title = "TDEE — Total Daily Energy Expenditure",
-            shortDefinition = "Total energy burned in 24 hours (resting metabolic rate + digestion + everyday movement + exercise).",
-            whyItMatters = "Provides a calm baseline for a moderate deficit without excessive fatigue, refining over time from your real trends."
-        ),
-        "EMA" to GlossaryEntry(
-            title = "EMA — Smoothed Weight Trend",
-            shortDefinition = "Exponential Moving Average: smooths daily scale noise while giving more weight to recent days.",
-            whyItMatters = "Filters normal water, sodium, glycogen, or hormonal shifts so you can see your true direction."
-        ),
-        "NEAT" to GlossaryEntry(
-            title = "NEAT — Everyday Movement",
-            shortDefinition = "All movement outside formal workouts: walking, stairs, errands, standing, and light daily tasks.",
-            whyItMatters = "Often the gentlest, most sustainable lever to support energy balance without spiking hunger."
-        ),
-        "IMC" to GlossaryEntry(
-            title = "BMI — Body Mass Index",
-            shortDefinition = "Weight (kg) divided by height squared (m²). A broad population screening metric, never the full picture.",
-            whyItMatters = "Does not distinguish muscle from fat, but triggers safety guardrails when BMI is low (< 18.5)."
-        ),
-        "TCA" to GlossaryEntry(
-            title = "Neutral Wellness Mode (ED-Safe)",
-            shortDefinition = "Protective mode designed for anyone with a history of disordered eating or who prefers zero calorie/scale tracking.",
-            whyItMatters = "Hides calories, deficits, and weight curves across every tab to focus on satiety, sleep, and calm habits."
-        ),
-        "SI_ALORS" to GlossaryEntry(
-            title = "IF-THEN Rule (Implementation Intention)",
-            shortDefinition = "Evidence-based behavioral cue: pair a predictable trigger ('IF...') with a small, concrete action ('THEN...').",
-            whyItMatters = "Reduces decision fatigue during busy evenings or cravings."
-        ),
-        "NOVA4" to GlossaryEntry(
-            title = "NOVA 4 — Ultra-Processed Foods",
-            shortDefinition = "Industrial formulations with additives or refined fats/sugars that tend to be less filling per calorie.",
-            whyItMatters = "Gently favoring minimally processed staples supports natural satiety."
-        ),
-        "PLATEAU" to GlossaryEntry(
-            title = "Weight Plateau",
-            shortDefinition = "A flat EMA weight trend (change ≤ 0.25 kg) over at least 14 days despite a planned deficit and consistent meal logging.",
-            whyItMatters = "A true plateau differs from normal water shifts — it is a calm cue to check energy-dense portions, daily steps (NEAT), and sleep before adjusting calories."
-        )
-    )
+    val entries: Map<String, GlossaryEntry>
+        get() = entriesFor(AppLanguage.FR)
 
-    fun entryFor(termKey: String, lang: AppLanguage): GlossaryEntry? = when (lang) {
-        AppLanguage.EN -> entriesEn[termKey] ?: entries[termKey]
-        AppLanguage.FR -> entries[termKey]
+    fun entriesFor(lang: AppLanguage): Map<String, GlossaryEntry> =
+        specs.mapValues { (_, spec) ->
+            GlossaryEntry(
+                title = AppResourceStrings.getString(lang, spec.titleRes),
+                shortDefinition = AppResourceStrings.getString(lang, spec.defRes),
+                whyItMatters = AppResourceStrings.getString(lang, spec.whyRes)
+            )
+        }
+
+    fun entryFor(termKey: String, lang: AppLanguage): GlossaryEntry? {
+        val spec = specs[termKey] ?: return null
+        return GlossaryEntry(
+            title = AppResourceStrings.getString(lang, spec.titleRes),
+            shortDefinition = AppResourceStrings.getString(lang, spec.defRes),
+            whyItMatters = AppResourceStrings.getString(lang, spec.whyRes)
+        )
     }
 }
 
@@ -140,69 +117,43 @@ data class IfThenPreset(
     val fullRule: String
 )
 
+private data class IfThenResourceSpec(
+    @StringRes val titleRes: Int,
+    @StringRes val ruleRes: Int
+)
+
 object IfThenTemplates {
-    val presets: List<IfThenPreset> = listOf(
-        IfThenPreset(
-            shortTitle = "Faim à 16 h",
-            fullRule = "SI j'ai faim vers 16 h, ALORS je prends un yaourt riche en protéines et un fruit entier."
-        ),
-        IfThenPreset(
-            shortTitle = "Envie sucrée le soir",
-            fullRule = "SI j'ai une envie sucrée après le dîner, ALORS je bois une tisane et j'attends 10 minutes avant de décider."
-        ),
-        IfThenPreset(
-            shortTitle = "Dîner au restaurant",
-            fullRule = "SI je mange au restaurant, ALORS je commence par des légumes ou une source de protéines et je mange lentement."
-        ),
-        IfThenPreset(
-            shortTitle = "Journée stressante",
-            fullRule = "SI je me sens stressé(e) en rentrant, ALORS je marche 10 minutes dehors avant d'ouvrir le placard."
-        ),
-        IfThenPreset(
-            shortTitle = "Manque de temps",
-            fullRule = "SI je n'ai que 10 minutes pour cuisiner, ALORS je prépare une assiette œufs/thon, crudités et féculent simple."
-        )
+    private val specs: List<IfThenResourceSpec> = listOf(
+        IfThenResourceSpec(R.string.ifthen_preset_1_title, R.string.ifthen_preset_1_rule),
+        IfThenResourceSpec(R.string.ifthen_preset_2_title, R.string.ifthen_preset_2_rule),
+        IfThenResourceSpec(R.string.ifthen_preset_3_title, R.string.ifthen_preset_3_rule),
+        IfThenResourceSpec(R.string.ifthen_preset_4_title, R.string.ifthen_preset_4_rule),
+        IfThenResourceSpec(R.string.ifthen_preset_5_title, R.string.ifthen_preset_5_rule)
     )
 
-    private val presetsEn: List<IfThenPreset> = listOf(
-        IfThenPreset(
-            shortTitle = "4 PM hunger",
-            fullRule = "IF I feel hungry around 4 PM, THEN I eat a high-protein yogurt and a whole piece of fruit."
-        ),
-        IfThenPreset(
-            shortTitle = "Evening craving",
-            fullRule = "IF I crave sweets after dinner, THEN I make herbal tea and wait 10 minutes before deciding."
-        ),
-        IfThenPreset(
-            shortTitle = "Eating out",
-            fullRule = "IF I dine out, THEN I start with vegetables or lean protein and eat unhurriedly."
-        ),
-        IfThenPreset(
-            shortTitle = "Stressful day",
-            fullRule = "IF I feel stressed when I get home, THEN I take a 10-minute walk before opening the pantry."
-        ),
-        IfThenPreset(
-            shortTitle = "Short on time",
-            fullRule = "IF I only have 10 minutes to cook, THEN I make a quick plate of eggs or tuna, veggies, and a simple carb."
-        )
-    )
+    val presets: List<IfThenPreset>
+        get() = presetsFor(AppLanguage.FR)
 
-    fun presetsFor(lang: AppLanguage): List<IfThenPreset> = when (lang) {
-        AppLanguage.EN -> presetsEn
-        AppLanguage.FR -> presets
+    fun presetsFor(lang: AppLanguage): List<IfThenPreset> = specs.map { spec ->
+        IfThenPreset(
+            shortTitle = AppResourceStrings.getString(lang, spec.titleRes),
+            fullRule = AppResourceStrings.getString(lang, spec.ruleRes)
+        )
     }
 
     /**
-     * If the stored rule matches a built-in preset in either FR or EN, returns the
-     * corresponding preset in [targetLang]; otherwise returns the user's custom rule unchanged.
+     * If the stored rule matches a built-in preset in any supported language (EN, FR, or ES),
+     * returns the corresponding preset in [targetLang]; otherwise returns the user's custom rule unchanged.
      */
     fun translateIfPreset(rule: String, targetLang: AppLanguage): String {
         val trimmed = rule.trim()
         if (trimmed.isEmpty()) return trimmed
-        val frIdx = presets.indexOfFirst { it.fullRule == trimmed }
-        if (frIdx >= 0) return presetsFor(targetLang).getOrNull(frIdx)?.fullRule ?: trimmed
-        val enIdx = presetsEn.indexOfFirst { it.fullRule == trimmed }
-        if (enIdx >= 0) return presetsFor(targetLang).getOrNull(enIdx)?.fullRule ?: trimmed
+        for (sourceLang in AppLanguage.entries) {
+            val idx = presetsFor(sourceLang).indexOfFirst { it.fullRule == trimmed }
+            if (idx >= 0) {
+                return presetsFor(targetLang).getOrNull(idx)?.fullRule ?: trimmed
+            }
+        }
         return trimmed
     }
 }
@@ -223,7 +174,7 @@ fun InfoTooltipIcon(
     ) {
         Icon(
             imageVector = Icons.Outlined.Info,
-            contentDescription = if (s.lang == AppLanguage.EN) "More info: ${entry.title}" else "En savoir plus : ${entry.title}",
+            contentDescription = s.moreInfoCd(entry.title),
             tint = tint,
             modifier = Modifier.size(18.dp)
         )

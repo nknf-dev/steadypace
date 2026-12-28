@@ -87,7 +87,7 @@ class LocalExportSecurityTest {
         val adaptive = ScientificEngine.calculateAdaptiveTdee(profile, weights, emptyList())
         val alerts = ScientificEngine.evaluateSafetyGuardrails(profile, smoothed, adaptive)
 
-        assertTrue(alerts.any { it.severity == AlertSeverity.WARNING && it.title.contains("rapide") })
+        assertTrue(alerts.any { it.severity == AlertSeverity.WARNING && it.title.contains("Rapid", ignoreCase = true) })
         // Adjusted protein target for BMI >= 30 should stay sensible (< 210 g rather than raw 110 * 2.0 = 220+)
         assertTrue(adaptive.proteinTargetG in 130..190)
     }

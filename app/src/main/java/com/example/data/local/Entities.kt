@@ -44,7 +44,7 @@ data class UserProfileEntity(
     val pinIfThenOnHome: Boolean = false,
     val clinicalDisclaimerAccepted: Boolean,
     val themeMode: String,
-    val appLanguage: String = "fr",
+    val appLanguage: String = "en",
     val healthConnectEnabled: Boolean = false,
     val onboardingCompleted: Boolean,
     val createdAtEpochDay: Long

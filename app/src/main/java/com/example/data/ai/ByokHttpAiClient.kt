@@ -66,7 +66,7 @@ class ByokHttpAiClient(
         dailyContext: CoachDailyContext?,
         onChunk: (String) -> Unit
     ): ParsedCoachReply = withContext(Dispatchers.IO) {
-        val lang = dailyContext?.locale ?: AppLanguage.FR
+        val lang = dailyContext?.locale ?: AppLanguage.EN
         val neutralMode = dailyContext?.tcaNeutralMode == true
         val config = requireReadyConfig(lang)
         val systemPrompt = NutritionAiParser.buildCoachSystemPromptText(dailyContext)
@@ -95,8 +95,11 @@ class ByokHttpAiClient(
         val fullReply = accumulated.toString()
         if (fullReply.isBlank()) {
             throw IllegalStateException(
-                if (lang == AppLanguage.EN) "The AI provider returned an empty reply."
-                else "Le fournisseur IA a renvoyé une réponse vide."
+                when (lang) {
+                    AppLanguage.EN -> "The AI provider returned an empty reply."
+                    AppLanguage.FR -> "Le fournisseur IA a renvoyé une réponse vide."
+                    AppLanguage.ES -> "El proveedor de IA devolvió una respuesta vacía."
+                }
             )
         }
 
@@ -108,7 +111,6 @@ class ByokHttpAiClient(
         config: ByokAiConfig,
         lang: AppLanguage
     ): ByokConnectionTestResult = withContext(Dispatchers.IO) {
-        val isEn = lang == AppLanguage.EN
         val endpointCheck = ByokEndpointValidator.validate(config.endpointUrl)
         if (endpointCheck is ByokEndpointValidation.Invalid) {
             return@withContext ByokConnectionTestResult(false, endpointCheck.message(lang))
@@ -116,13 +118,21 @@ class ByokHttpAiClient(
         if (config.modelName.isBlank()) {
             return@withContext ByokConnectionTestResult(
                 false,
-                if (isEn) "Specify a model name." else "Indiquez un nom de modèle."
+                when (lang) {
+                    AppLanguage.EN -> "Specify a model name."
+                    AppLanguage.FR -> "Indiquez un nom de modèle."
+                    AppLanguage.ES -> "Indica un nombre de modelo."
+                }
             )
         }
         if (config.provider.requiresApiKey && config.apiKey.isBlank()) {
             return@withContext ByokConnectionTestResult(
                 false,
-                if (isEn) "Enter your personal API key." else "Saisissez votre clé API personnelle."
+                when (lang) {
+                    AppLanguage.EN -> "Enter your personal API key."
+                    AppLanguage.FR -> "Saisissez votre clé API personnelle."
+                    AppLanguage.ES -> "Introduce tu clave API personal."
+                }
             )
         }
 
@@ -173,17 +183,20 @@ class ByokHttpAiClient(
             if (reply.isNotBlank()) {
                 ByokConnectionTestResult(
                     success = true,
-                    message = if (isEn) {
-                        "Connected to ${config.provider.label(lang)} (${config.modelName})."
-                    } else {
-                        "Connexion réussie vers ${config.provider.label(lang)} (${config.modelName})."
+                    message = when (lang) {
+                        AppLanguage.EN -> "Connected to ${config.provider.label(lang)} (${config.modelName})."
+                        AppLanguage.FR -> "Connexion réussie vers ${config.provider.label(lang)} (${config.modelName})."
+                        AppLanguage.ES -> "Conectado a ${config.provider.label(lang)} (${config.modelName})."
                     }
                 )
             } else {
                 ByokConnectionTestResult(
                     success = false,
-                    message = if (isEn) "Connected, but the model returned an empty response."
-                    else "Connexion établie, mais le modèle a renvoyé une réponse vide."
+                    message = when (lang) {
+                        AppLanguage.EN -> "Connected, but the model returned an empty response."
+                        AppLanguage.FR -> "Connexion établie, mais le modèle a renvoyé une réponse vide."
+                        AppLanguage.ES -> "Conectado, pero el modelo devolvió una respuesta vacía."
+                    }
                 )
             }
         } catch (e: CancellationException) {
@@ -191,18 +204,24 @@ class ByokHttpAiClient(
         } catch (e: Exception) {
             ByokConnectionTestResult(
                 success = false,
-                message = e.localizedMessage ?: if (isEn) "Connection failed." else "Échec de la connexion."
+                message = e.localizedMessage ?: when (lang) {
+                    AppLanguage.EN -> "Connection failed."
+                    AppLanguage.FR -> "Échec de la connexion."
+                    AppLanguage.ES -> "Error de conexión."
+                }
             )
         }
     }
 
     private fun requireReadyConfig(lang: AppLanguage): ByokAiConfig {
         val cfg = configProvider()
-        val isEn = lang == AppLanguage.EN
         if (!cfg.enabled) {
             throw ByokNotConfiguredException(
-                if (isEn) "External AI (BYOK) is disabled. Enable it in Settings → Optional AI (BYOK) with your own API key."
-                else "L'IA externe (BYOK) est désactivée. Activez-la dans Paramètres → Assistant IA optionnel (BYOK) avec votre propre clé API."
+                when (lang) {
+                    AppLanguage.EN -> "External AI (BYOK) is disabled. Enable it in Settings → Optional AI (BYOK) with your own API key."
+                    AppLanguage.FR -> "L'IA externe (BYOK) est désactivée. Activez-la dans Paramètres → Assistant IA optionnel (BYOK) avec votre propre clé API."
+                    AppLanguage.ES -> "La IA externa (BYOK) está desactivada. Actívala en Ajustes → IA opcional (BYOK) con tu propia clave API."
+                }
             )
         }
         val endpointCheck = ByokEndpointValidator.validate(cfg.endpointUrl)
@@ -211,13 +230,20 @@ class ByokHttpAiClient(
         }
         if (cfg.modelName.isBlank()) {
             throw ByokNotConfiguredException(
-                if (isEn) "No AI model configured in BYOK settings." else "Aucun modèle IA configuré dans les paramètres BYOK."
+                when (lang) {
+                    AppLanguage.EN -> "No AI model configured in BYOK settings."
+                    AppLanguage.FR -> "Aucun modèle IA configuré dans les paramètres BYOK."
+                    AppLanguage.ES -> "No hay ningún modelo de IA configurado en los ajustes BYOK."
+                }
             )
         }
         if (cfg.provider.requiresApiKey && cfg.apiKey.isBlank()) {
             throw ByokNotConfiguredException(
-                if (isEn) "Missing personal API key in Settings → Optional AI (BYOK)."
-                else "Clé API personnelle manquante dans Paramètres → Assistant IA optionnel (BYOK)."
+                when (lang) {
+                    AppLanguage.EN -> "Missing personal API key in Settings → Optional AI (BYOK)."
+                    AppLanguage.FR -> "Clé API personnelle manquante dans Paramètres → Assistant IA optionnel (BYOK)."
+                    AppLanguage.ES -> "Falta tu clave API personal en Ajustes → IA opcional (BYOK)."
+                }
             )
         }
         return cfg
@@ -476,29 +502,40 @@ class ByokHttpAiClient(
     }
 
     private fun mapHttpError(code: Int, rawBody: String, lang: AppLanguage): IOException {
-        val isEn = lang == AppLanguage.EN
         val detail = extractProviderErrorMessage(rawBody)
         return when (code) {
             429 -> AiQuotaExceededException(
-                if (isEn) "AI provider rate limit or quota reached (HTTP 429)."
-                else "Limite ou quota du fournisseur IA atteint (HTTP 429)."
+                when (lang) {
+                    AppLanguage.EN -> "AI provider rate limit or quota reached (HTTP 429)."
+                    AppLanguage.FR -> "Limite ou quota du fournisseur IA atteint (HTTP 429)."
+                    AppLanguage.ES -> "Límite o cuota del proveedor de IA alcanzado (HTTP 429)."
+                }
             )
             401, 403 -> AiRemoteHttpException(
                 code,
-                if (isEn) "Authentication failed (HTTP $code). Check your personal API key."
-                else "Authentification refusée (HTTP $code). Vérifiez votre clé API personnelle."
+                when (lang) {
+                    AppLanguage.EN -> "Authentication failed (HTTP $code). Check your personal API key."
+                    AppLanguage.FR -> "Authentification refusée (HTTP $code). Vérifiez votre clé API personnelle."
+                    AppLanguage.ES -> "Autenticación rechazada (HTTP $code). Revisa tu clave API personal."
+                }
             )
             404 -> AiRemoteHttpException(
                 code,
-                if (isEn) "Endpoint or model not found (HTTP 404). Check URL and model name."
-                else "Endpoint ou modèle introuvable (HTTP 404). Vérifiez l'URL et le nom du modèle."
+                when (lang) {
+                    AppLanguage.EN -> "Endpoint or model not found (HTTP 404). Check URL and model name."
+                    AppLanguage.FR -> "Endpoint ou modèle introuvable (HTTP 404). Vérifiez l'URL et le nom du modèle."
+                    AppLanguage.ES -> "Endpoint o modelo no encontrado (HTTP 404). Comprueba la URL y el nombre del modelo."
+                }
             )
             else -> {
                 val suffix = detail?.let { " ($it)" }.orEmpty()
                 AiRemoteHttpException(
                     code,
-                    if (isEn) "AI provider error HTTP $code$suffix."
-                    else "Erreur du fournisseur IA HTTP $code$suffix."
+                    when (lang) {
+                        AppLanguage.EN -> "AI provider error HTTP $code$suffix."
+                        AppLanguage.FR -> "Erreur du fournisseur IA HTTP $code$suffix."
+                        AppLanguage.ES -> "Error del proveedor de IA HTTP $code$suffix."
+                    }
                 )
             }
         }

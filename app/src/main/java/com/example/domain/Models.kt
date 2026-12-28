@@ -102,11 +102,11 @@ data class UserProfile(
     val neutralWellnessMode: Boolean = false,
     val showMenstrualCycleContext: Boolean = false,
     val medicalConstraints: String = "",
-    val ifThenPlan: String = "SI j'ai faim vers 16h, ALORS je prends un yaourt riche en protéines et un fruit entier.",
+    val ifThenPlan: String = "IF I feel hungry around 4 PM, THEN I eat a high-protein yogurt and a whole piece of fruit.",
     val pinIfThenOnHome: Boolean = false,
     val clinicalDisclaimerAccepted: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.DARK,
-    val appLanguage: AppLanguage = AppLanguage.FR,
+    val appLanguage: AppLanguage = AppLanguage.EN,
     val healthConnectEnabled: Boolean = false,
     val onboardingCompleted: Boolean = false,
     val createdAtEpochDay: Long = 0L

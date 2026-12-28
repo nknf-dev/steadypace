@@ -252,14 +252,13 @@ private fun EquilibreAppRoot(
         ThemeMode.DARK -> true
     }
 
-    val activeLang = uiState.profile?.appLanguage ?: AppLanguage.detectDeviceDefault()
-    val activeStrings = remember(activeLang) { stringsFor(activeLang) }
+    val activeLang = uiState.profile?.appLanguage ?: AppLanguage.EN
+    val activeStrings = remember(context, activeLang) { stringsFor(activeLang, context) }
 
     CompositionLocalProvider(LocalAppStrings provides activeStrings) {
         EquilibreTheme(darkTheme = darkTheme) {
             if (showHealthConnectRationale) {
                 HealthConnectRationaleDialog(
-                    lang = activeLang,
                     onOpenSettings = {
                         runCatching {
                             context.startActivity(HealthConnectManager.buildOpenHealthConnectSettingsIntent())
@@ -596,36 +595,27 @@ private fun EquilibreAppRoot(
 
 @Composable
 private fun HealthConnectRationaleDialog(
-    lang: AppLanguage,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val isEn = lang == AppLanguage.EN
+    val s = LocalAppStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = if (isEn) "Health Connect Privacy" else "Confidentialité Health Connect",
+                text = s.hcRationaleTitle,
                 style = MaterialTheme.typography.titleMedium
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = if (isEn) {
-                        "$OFFICIAL_APP_TITLE requests optional read access to Health Connect metrics (steps, active/total calories, workouts, weight, sleep, hydration) and optional opt-in meal export (NutritionRecord), background incremental sync, and history import. Refusing any optional type never blocks the app."
-                    } else {
-                        "$OFFICIAL_APP_TITLE demande un accès optionnel en lecture à Health Connect (pas, calories actives/totales, exercices, poids, sommeil, hydratation) ainsi que des options activables pour écrire vos repas (NutritionRecord), synchroniser en arrière-plan et importer votre historique. Refuser une option ne bloque jamais l'application."
-                    },
+                    text = s.hcRationaleBody1,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = if (isEn) {
-                        "Your health metrics stay strictly on your device in local storage, are never sold or shared with third parties, and can be revoked at any time from Android Health Connect settings."
-                    } else {
-                        "Vos données de santé restent strictement sur votre appareil en stockage local, ne sont jamais vendues ni partagées avec des tiers, et restent révocables à tout moment dans les paramètres Health Connect."
-                    },
+                    text = s.hcRationaleBody2,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -633,12 +623,12 @@ private fun HealthConnectRationaleDialog(
         },
         dismissButton = {
             TextButton(onClick = onOpenSettings) {
-                Text(if (isEn) "Health Connect settings" else "Paramètres Health Connect")
+                Text(s.hcRationaleSettingsBtn)
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(if (isEn) "Got it" else "Compris")
+                Text(s.understood)
             }
         }
     )

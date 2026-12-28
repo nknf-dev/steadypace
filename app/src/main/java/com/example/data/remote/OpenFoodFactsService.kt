@@ -150,7 +150,7 @@ object OpenFoodFactsService {
     private const val FR_CGI_SEARCH = "https://fr.openfoodfacts.org/cgi/search.pl"
     private const val WORLD_API_V2_PRODUCT = "https://world.openfoodfacts.org/api/v2/product"
     internal const val USER_AGENT = "SteadyPaceCoach/1.0 (Android; contact@steadypace.app)"
-    private const val FIELDS = "code,product_name,product_name_en,product_name_fr,brands,nutriscore_grade,nutriments,image_small_url,serving_size,serving_quantity,nova_group"
+    private const val FIELDS = "code,product_name,product_name_en,product_name_fr,product_name_es,brands,nutriscore_grade,nutriments,image_small_url,serving_size,serving_quantity,nova_group"
     private const val CONNECT_TIMEOUT_MS = 9_000
     private const val READ_TIMEOUT_MS = 11_000
     private const val CACHE_MAX_ENTRIES = 60
@@ -287,7 +287,7 @@ object OpenFoodFactsService {
     suspend fun searchProducts(
         query: String,
         pageSize: Int = 20,
-        lang: AppLanguage = AppLanguage.FR
+        lang: AppLanguage = AppLanguage.EN
     ): List<OpenFoodFactsProduct> =
         withContext(Dispatchers.IO) {
             val cleaned = query.trim().take(80)
@@ -338,7 +338,7 @@ object OpenFoodFactsService {
 
     suspend fun fetchByBarcode(
         barcode: String,
-        lang: AppLanguage = AppLanguage.FR
+        lang: AppLanguage = AppLanguage.EN
     ): List<OpenFoodFactsProduct> =
         withContext(Dispatchers.IO) {
             val validation = BarcodeValidator.validate(barcode)
@@ -374,7 +374,11 @@ object OpenFoodFactsService {
             setRequestProperty("Accept", "application/json")
             setRequestProperty(
                 "Accept-Language",
-                if (lang == AppLanguage.EN) "en-US,en;q=0.9,fr;q=0.7" else "fr-FR,fr;q=0.9"
+                when (lang) {
+                    AppLanguage.EN -> "en-US,en;q=0.9,fr;q=0.7"
+                    AppLanguage.FR -> "fr-FR,fr;q=0.9"
+                    AppLanguage.ES -> "es-ES,es;q=0.9,en;q=0.7"
+                }
             )
         }
 
@@ -401,45 +405,69 @@ object OpenFoodFactsService {
     }
 
     private fun mapUserFriendlyException(e: Exception, lang: AppLanguage): OpenFoodFactsNetworkException {
-        val isEn = lang == AppLanguage.EN
         return when (e) {
             is UnknownHostException -> OpenFoodFactsNetworkException(
-                message = if (isEn) "No internet connection detected." else "Aucune connexion internet détectée.",
+                message = when (lang) {
+                    AppLanguage.EN -> "No internet connection detected."
+                    AppLanguage.FR -> "Aucune connexion internet détectée."
+                    AppLanguage.ES -> "No se detectó conexión a internet."
+                },
                 isOfflineOrTimeout = true,
                 cause = e
             )
             is SocketTimeoutException -> OpenFoodFactsNetworkException(
-                message = if (isEn) "Open Food Facts took too long to respond." else "Open Food Facts met trop de temps à répondre.",
+                message = when (lang) {
+                    AppLanguage.EN -> "Open Food Facts took too long to respond."
+                    AppLanguage.FR -> "Open Food Facts met trop de temps à répondre."
+                    AppLanguage.ES -> "Open Food Facts tardó demasiado en responder."
+                },
                 isOfflineOrTimeout = true,
                 cause = e
             )
             is HttpStatusException -> when (e.statusCode) {
                 503, 502, 504 -> OpenFoodFactsNetworkException(
-                    message = if (isEn) "Open Food Facts is temporarily unavailable (HTTP ${e.statusCode})."
-                    else "Open Food Facts est momentanément indisponible (HTTP ${e.statusCode}).",
+                    message = when (lang) {
+                        AppLanguage.EN -> "Open Food Facts is temporarily unavailable (HTTP ${e.statusCode})."
+                        AppLanguage.FR -> "Open Food Facts est momentanément indisponible (HTTP ${e.statusCode})."
+                        AppLanguage.ES -> "Open Food Facts no está disponible temporalmente (HTTP ${e.statusCode})."
+                    },
                     isOfflineOrTimeout = true,
                     cause = e
                 )
                 429 -> OpenFoodFactsNetworkException(
-                    message = if (isEn) "Too many rapid requests to Open Food Facts. Please wait a moment."
-                    else "Trop de requêtes rapides vers Open Food Facts. Patientez un instant.",
+                    message = when (lang) {
+                        AppLanguage.EN -> "Too many rapid requests to Open Food Facts. Please wait a moment."
+                        AppLanguage.FR -> "Trop de requêtes rapides vers Open Food Facts. Patientez un instant."
+                        AppLanguage.ES -> "Demasiadas solicitudes rápidas a Open Food Facts. Espera un momento."
+                    },
                     isOfflineOrTimeout = false,
                     cause = e
                 )
                 else -> OpenFoodFactsNetworkException(
-                    message = if (isEn) "Open Food Facts error (HTTP ${e.statusCode})."
-                    else "Erreur Open Food Facts (HTTP ${e.statusCode}).",
+                    message = when (lang) {
+                        AppLanguage.EN -> "Open Food Facts error (HTTP ${e.statusCode})."
+                        AppLanguage.FR -> "Erreur Open Food Facts (HTTP ${e.statusCode})."
+                        AppLanguage.ES -> "Error de Open Food Facts (HTTP ${e.statusCode})."
+                    },
                     isOfflineOrTimeout = false,
                     cause = e
                 )
             }
             is IOException -> OpenFoodFactsNetworkException(
-                message = e.localizedMessage ?: if (isEn) "Open Food Facts network error." else "Erreur réseau Open Food Facts.",
+                message = e.localizedMessage ?: when (lang) {
+                    AppLanguage.EN -> "Open Food Facts network error."
+                    AppLanguage.FR -> "Erreur réseau Open Food Facts."
+                    AppLanguage.ES -> "Error de red de Open Food Facts."
+                },
                 isOfflineOrTimeout = true,
                 cause = e
             )
             else -> OpenFoodFactsNetworkException(
-                message = e.localizedMessage ?: if (isEn) "Open Food Facts network error." else "Erreur réseau Open Food Facts.",
+                message = e.localizedMessage ?: when (lang) {
+                    AppLanguage.EN -> "Open Food Facts network error."
+                    AppLanguage.FR -> "Erreur réseau Open Food Facts."
+                    AppLanguage.ES -> "Error de red de Open Food Facts."
+                },
                 isOfflineOrTimeout = false,
                 cause = e
             )
@@ -504,7 +532,7 @@ object OpenFoodFactsService {
 
     internal fun parseSingleProductJson(
         rawJson: String,
-        lang: AppLanguage = AppLanguage.FR
+        lang: AppLanguage = AppLanguage.EN
     ): OpenFoodFactsProduct? {
         if (rawJson.isBlank()) return null
         val root = JSONObject(rawJson)
@@ -515,7 +543,7 @@ object OpenFoodFactsService {
 
     internal fun parseSearchJson(
         rawJson: String,
-        lang: AppLanguage = AppLanguage.FR
+        lang: AppLanguage = AppLanguage.EN
     ): List<OpenFoodFactsProduct> {
         if (rawJson.isBlank()) return emptyList()
         val root = JSONObject(rawJson)
@@ -538,16 +566,21 @@ object OpenFoodFactsService {
     private fun parseProductObject(
         item: JSONObject,
         fallbackIndex: Int,
-        lang: AppLanguage = AppLanguage.FR
+        lang: AppLanguage = AppLanguage.EN
     ): OpenFoodFactsProduct? {
-        val rawName = if (lang == AppLanguage.EN) {
-            item.optString("product_name_en")
+        val rawName = when (lang) {
+            AppLanguage.EN -> item.optString("product_name_en")
                 .ifBlank { item.optString("product_name") }
                 .ifBlank { item.optString("product_name_fr") }
-        } else {
-            item.optString("product_name_fr")
+                .ifBlank { item.optString("product_name_es") }
+            AppLanguage.FR -> item.optString("product_name_fr")
                 .ifBlank { item.optString("product_name") }
                 .ifBlank { item.optString("product_name_en") }
+                .ifBlank { item.optString("product_name_es") }
+            AppLanguage.ES -> item.optString("product_name_es")
+                .ifBlank { item.optString("product_name") }
+                .ifBlank { item.optString("product_name_en") }
+                .ifBlank { item.optString("product_name_fr") }
         }.trim()
         if (rawName.isBlank()) return null
 

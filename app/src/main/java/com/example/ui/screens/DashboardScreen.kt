@@ -131,7 +131,7 @@ fun DashboardScreen(
         uiState.smoothedWeights.filter { it.dateEpochDay >= trendStartDay }
     }
 
-    val daySuffix = if (s.lang == AppLanguage.EN) "d" else "j"
+    val daySuffix = s.daySuffixShort
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -230,7 +230,7 @@ fun DashboardScreen(
 
         // Compact Personal Goals Summary Card (tap opens Goals & Profile screen)
         item {
-            val kcalUnit = if (s.lang == AppLanguage.EN) "kcal/d" else "kcal/j"
+            val kcalUnit = s.kcalPerDayShort
             Card(
                 onClick = onOpenGoalsProfile,
                 modifier = Modifier

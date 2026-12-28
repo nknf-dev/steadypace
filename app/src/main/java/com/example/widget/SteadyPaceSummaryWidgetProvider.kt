@@ -14,6 +14,7 @@ import com.example.data.local.AppDatabase
 import com.example.data.local.HealthRepository
 import com.example.data.local.RollingSevenDaySummary
 import com.example.domain.AppLanguage
+import com.example.domain.AppResourceStrings
 import com.example.domain.LocaleFormatters
 import com.example.notifications.NotificationDestination
 import kotlinx.coroutines.CoroutineScope
@@ -58,7 +59,7 @@ class SteadyPaceSummaryWidgetProvider : AppWidgetProvider() {
                     val repo = HealthRepository(db)
                     val profile = repo.getProfileOnce()
                     val summary = repo.getSevenDayRollingSummary(LocalDate.now().toEpochDay())
-                    val lang = profile?.appLanguage ?: AppLanguage.FR
+                    val lang = profile?.appLanguage ?: AppLanguage.EN
                     val neutralMode = profile?.neutralWellnessMode == true
                     buildDisplayModel(summary, lang, neutralMode)
                 }
@@ -69,7 +70,7 @@ class SteadyPaceSummaryWidgetProvider : AppWidgetProvider() {
                 }
             } catch (_: Exception) {
                 // Keep widget resilient even if Room is mid-initialization
-                val fallback = buildDisplayModel(RollingSevenDaySummary(), AppLanguage.FR, neutralMode = true)
+                val fallback = buildDisplayModel(RollingSevenDaySummary(), AppLanguage.EN, neutralMode = true)
                 val views = buildRemoteViews(context.applicationContext, fallback)
                 for (widgetId in appWidgetIds) {
                     appWidgetManager.updateAppWidget(widgetId, views)
@@ -88,20 +89,19 @@ class SteadyPaceSummaryWidgetProvider : AppWidgetProvider() {
             lang: AppLanguage,
             neutralMode: Boolean
         ): WidgetDisplayModel {
-            val isEn = lang == AppLanguage.EN
             val stepsText = summary.avgSteps7d?.let {
-                if (isEn) "$it /d" else "$it /j"
+                AppResourceStrings.getString(lang, R.string.widget_steps_value, it)
             } ?: "—"
 
             val rightLabel: String
             val rightValue: String
             if (neutralMode) {
-                rightLabel = if (isEn) "Sleep (7d avg)" else "Sommeil (moy. 7 j)"
+                rightLabel = AppResourceStrings.getString(lang, R.string.widget_sleep_label)
                 rightValue = summary.avgSleepHours7d?.let {
                     "${LocaleFormatters.format1(it, lang)} h"
                 } ?: "—"
             } else {
-                rightLabel = if (isEn) "Weight (7d avg)" else "Poids (moy. 7 j)"
+                rightLabel = AppResourceStrings.getString(lang, R.string.widget_weight_label)
                 rightValue = when {
                     summary.avgWeightKg7d != null && summary.weightTrend7dKg != null -> {
                         val sign = if (summary.weightTrend7dKg >= 0.0) "+" else ""
@@ -113,16 +113,14 @@ class SteadyPaceSummaryWidgetProvider : AppWidgetProvider() {
             }
 
             return WidgetDisplayModel(
-                title = if (isEn) "SteadyPace · 7d" else "SteadyPace · 7 j",
-                modeBadge = if (neutralMode) {
-                    if (isEn) "Neutral" else "Mode neutre"
-                } else "",
-                leftLabel = if (isEn) "Steps (7d avg)" else "Pas (moy. 7 j)",
+                title = AppResourceStrings.getString(lang, R.string.widget_title_7d),
+                modeBadge = if (neutralMode) AppResourceStrings.getString(lang, R.string.widget_neutral_badge) else "",
+                leftLabel = AppResourceStrings.getString(lang, R.string.widget_steps_label),
                 leftValue = stepsText,
                 rightLabel = rightLabel,
                 rightValue = rightValue,
-                quickMealLabel = if (isEn) "+ Quick meal" else "+ Repas",
-                quickScanLabel = if (isEn) "Scan / Food" else "Scan / Ciqual"
+                quickMealLabel = AppResourceStrings.getString(lang, R.string.widget_quick_meal),
+                quickScanLabel = AppResourceStrings.getString(lang, R.string.widget_quick_scan)
             )
         }
 

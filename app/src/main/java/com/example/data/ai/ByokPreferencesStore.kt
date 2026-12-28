@@ -1,6 +1,7 @@
 package com.example.data.ai
 
 import android.content.Context
+import com.example.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,38 +26,23 @@ object ByokEndpointValidator {
     fun validate(rawUrl: String): ByokEndpointValidation {
         val trimmed = rawUrl.trim().trimEnd('/')
         if (trimmed.isBlank()) {
-            return ByokEndpointValidation.Invalid(
-                reasonEn = "Enter an API endpoint URL.",
-                reasonFr = "Saisissez une URL d'endpoint API."
-            )
+            return ByokEndpointValidation.Invalid(R.string.byok_val_empty)
         }
         val parsed = trimmed.toHttpUrlOrNull()
-            ?: return ByokEndpointValidation.Invalid(
-                reasonEn = "Invalid URL format. Use https://... (or http://127.0.0.1:11434/v1 for local Ollama).",
-                reasonFr = "Format d'URL invalide. Utilisez https://... (ou http://127.0.0.1:11434/v1 pour Ollama local)."
-            )
+            ?: return ByokEndpointValidation.Invalid(R.string.byok_val_invalid_format)
 
         val hostLower = parsed.host.lowercase()
         val isLoopback = hostLower in LOOPBACK_HOSTS
         val scheme = parsed.scheme.lowercase()
 
         if (scheme == "http" && !isLoopback) {
-            return ByokEndpointValidation.Invalid(
-                reasonEn = "HTTPS is required for remote servers. Plain HTTP is allowed only for local loopback (127.0.0.1 / localhost).",
-                reasonFr = "HTTPS est obligatoire pour les serveurs distants. HTTP non chiffré n'est autorisé que sur la boucle locale (127.0.0.1 / localhost)."
-            )
+            return ByokEndpointValidation.Invalid(R.string.byok_val_https_required)
         }
         if (scheme != "https" && scheme != "http") {
-            return ByokEndpointValidation.Invalid(
-                reasonEn = "Only https:// (or local loopback http://) URLs are supported.",
-                reasonFr = "Seules les URLs https:// (ou http:// en boucle locale) sont prises en charge."
-            )
+            return ByokEndpointValidation.Invalid(R.string.byok_val_scheme_unsupported)
         }
         if (parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) {
-            return ByokEndpointValidation.Invalid(
-                reasonEn = "Do not embed credentials directly inside the URL.",
-                reasonFr = "Ne placez pas d'identifiants directement dans l'URL."
-            )
+            return ByokEndpointValidation.Invalid(R.string.byok_val_no_credentials)
         }
         return ByokEndpointValidation.Valid(
             normalizedBaseUrl = trimmed,

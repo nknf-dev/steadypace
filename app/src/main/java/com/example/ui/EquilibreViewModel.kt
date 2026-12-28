@@ -45,6 +45,7 @@ import com.example.domain.ActivityDataSource
 import com.example.domain.ActivityLevel
 import com.example.domain.AdaptiveTDEEState
 import com.example.domain.AppLanguage
+import com.example.domain.AppStrings
 import com.example.domain.BiologicalSex
 import com.example.domain.ChecklistHabit
 import com.example.domain.DailyLog
@@ -546,7 +547,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun updateNotificationPreferences(transform: (NotificationPreferences) -> NotificationPreferences) {
         val updated = notificationStore.update(transform)
-        val lang = uiState.value.profile?.appLanguage ?: AppLanguage.FR
+        val lang = activeLanguage()
         val app = getApplication<Application>()
         SteadyPaceNotificationManager.ensureChannels(app, lang)
         SteadyPaceNotificationScheduler.syncPeriodicReminders(app, updated)
@@ -558,16 +559,12 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun onNotificationPermissionResult(granted: Boolean) {
-        val lang = uiState.value.profile?.appLanguage ?: AppLanguage.FR
+        val lang = activeLanguage()
         if (granted) {
             SteadyPaceNotificationManager.ensureChannels(getApplication(), lang)
             SteadyPaceNotificationScheduler.syncPeriodicReminders(getApplication(), notificationStore.current())
         } else {
-            _statusBanner.value = if (lang == AppLanguage.EN) {
-                "Notifications are off in Android settings. You can enable them anytime."
-            } else {
-                "Notifications désactivées dans Android. Vous pouvez les activer à tout moment."
-            }
+            _statusBanner.value = activeStrings(lang).vmNotifOffBanner
         }
     }
 
@@ -586,7 +583,10 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
         _inAppSnoozeTick.value = System.currentTimeMillis()
     }
 
-    private fun isEnglish(): Boolean = (uiState.value.profile?.appLanguage ?: AppLanguage.FR) == AppLanguage.EN
+    private fun activeLanguage(): AppLanguage = uiState.value.profile?.appLanguage ?: AppLanguage.EN
+
+    private fun activeStrings(lang: AppLanguage = activeLanguage()): AppStrings =
+        stringsFor(lang, getApplication())
 
     fun completeOnboarding(profile: UserProfile) {
         viewModelScope.launch {
@@ -605,7 +605,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                     dateEpochDay = today,
                     weightKg = finalProfile.currentWeightKg,
                     waistCm = finalProfile.waistCm,
-                    retentionNote = if (finalProfile.appLanguage == AppLanguage.EN) "Initial weigh-in" else "Pesée initiale"
+                    retentionNote = activeStrings(finalProfile.appLanguage).vmInitialWeighIn
                 )
             )
             finalProfile.waistCm?.let { initialWaist ->
@@ -625,11 +625,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
             repository.saveProfile(profile)
             SteadyPaceSummaryWidgetProvider.requestUpdate(getApplication())
             if (showBanner) {
-                _statusBanner.value = if (profile.appLanguage == AppLanguage.EN) {
-                    "Preferences saved."
-                } else {
-                    "Préférences enregistrées."
-                }
+                _statusBanner.value = activeStrings(profile.appLanguage).vmPrefsSaved
             }
         }
     }
@@ -746,23 +742,14 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
             SteadyPaceSummaryWidgetProvider.requestUpdate(getApplication())
-            _statusBanner.value = if (isEnglish()) {
-                "Meal saved (${meal.name})."
-            } else {
-                "Repas enregistré (${meal.name})."
-            }
+            _statusBanner.value = activeStrings().vmMealSaved(meal.name)
         }
     }
 
     fun queueSharedTextForCoach(sharedText: String) {
         val cleaned = sharedText.trim().take(900)
         if (cleaned.isEmpty()) return
-        val prompt = if (isEnglish()) {
-            "Analyze this shared recipe or meal and suggest balanced portions:\n$cleaned"
-        } else {
-            "Analyse cette recette ou ce repas partagé et propose des repères équilibrés :\n$cleaned"
-        }
-        _pendingCoachPrompt.value = prompt
+        _pendingCoachPrompt.value = activeStrings().vmSharedRecipePrompt(cleaned)
     }
 
     fun consumePendingCoachPrompt() {
@@ -802,20 +789,17 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
         val cleaned = promptText.trim()
         if (cleaned.isEmpty() && photoUri == null) return
         viewModelScope.launch {
+            val s = activeStrings()
             repository.addOfflineDraft(
                 OfflineMealDraft(
                     dateEpochDay = _selectedDate.value,
                     mealType = mealType,
-                    promptText = cleaned.ifBlank { if (isEnglish()) "Meal photo" else "Photo de repas" },
+                    promptText = cleaned.ifBlank { s.vmMealPhotoFallback },
                     photoUriString = photoUri?.toString(),
                     failureReason = failureReason.take(180)
                 )
             )
-            _statusBanner.value = if (isEnglish()) {
-                "Saved as offline draft — retry anytime."
-            } else {
-                "Enregistré en brouillon hors-ligne."
-            }
+            _statusBanner.value = s.vmOfflineDraftSaved
         }
     }
 
@@ -839,11 +823,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
         val cleaned = draftText.trim()
         if (cleaned.isNotEmpty()) {
             _pendingMealDraftText.value = cleaned
-            _statusBanner.value = if (isEnglish()) {
-                "Meal idea copied to Meals draft."
-            } else {
-                "Idée de repas copiée dans le brouillon Repas."
-            }
+            _statusBanner.value = activeStrings().vmCoachDraftCopied
         }
     }
 
@@ -867,12 +847,8 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 log.clearHabitDismissed(ChecklistHabit.MORNING_WEIGH_IN)
             }
             SteadyPaceSummaryWidgetProvider.requestUpdate(getApplication())
-            val lang = uiState.value.profile?.appLanguage ?: AppLanguage.FR
-            _statusBanner.value = if (lang == AppLanguage.EN) {
-                "Weigh-in saved (${LocaleFormatters.format1(safeWeight, lang)} kg)."
-            } else {
-                "Pesée enregistrée (${LocaleFormatters.format1(safeWeight, lang)} kg)."
-            }
+            val lang = activeLanguage()
+            _statusBanner.value = activeStrings(lang).vmWeighInSaved(LocaleFormatters.format1(safeWeight, lang))
         }
     }
 
@@ -881,12 +857,8 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             repository.updateWeight(id, safeWeight, retentionNote.trim().take(120))
             SteadyPaceSummaryWidgetProvider.requestUpdate(getApplication())
-            val lang = uiState.value.profile?.appLanguage ?: AppLanguage.FR
-            _statusBanner.value = if (lang == AppLanguage.EN) {
-                "Weigh-in updated (${LocaleFormatters.format1(safeWeight, lang)} kg)."
-            } else {
-                "Pesée mise à jour (${LocaleFormatters.format1(safeWeight, lang)} kg)."
-            }
+            val lang = activeLanguage()
+            _statusBanner.value = activeStrings(lang).vmWeighInUpdated(LocaleFormatters.format1(safeWeight, lang))
         }
     }
 
@@ -901,7 +873,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
             SteadyPaceSummaryWidgetProvider.requestUpdate(getApplication())
-            _statusBanner.value = if (isEnglish()) "Weigh-in deleted." else "Pesée supprimée."
+            _statusBanner.value = activeStrings().vmWeighInDeleted
         }
     }
 
@@ -914,12 +886,8 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                     waistCm = safeWaist
                 )
             )
-            val lang = uiState.value.profile?.appLanguage ?: AppLanguage.FR
-            _statusBanner.value = if (lang == AppLanguage.EN) {
-                "Waist saved (${LocaleFormatters.format1(safeWaist, lang)} cm)."
-            } else {
-                "Tour de taille enregistré (${LocaleFormatters.format1(safeWaist, lang)} cm)."
-            }
+            val lang = activeLanguage()
+            _statusBanner.value = activeStrings(lang).vmWaistSaved(LocaleFormatters.format1(safeWaist, lang))
         }
     }
 
@@ -927,19 +895,15 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
         val safeWaist = waistCm.coerceIn(40.0, 220.0)
         viewModelScope.launch {
             repository.updateWaist(id, safeWaist)
-            val lang = uiState.value.profile?.appLanguage ?: AppLanguage.FR
-            _statusBanner.value = if (lang == AppLanguage.EN) {
-                "Waist updated (${LocaleFormatters.format1(safeWaist, lang)} cm)."
-            } else {
-                "Tour de taille mis à jour (${LocaleFormatters.format1(safeWaist, lang)} cm)."
-            }
+            val lang = activeLanguage()
+            _statusBanner.value = activeStrings(lang).vmWaistUpdated(LocaleFormatters.format1(safeWaist, lang))
         }
     }
 
     fun deleteWaist(id: Long) {
         viewModelScope.launch {
             repository.deleteWaist(id)
-            _statusBanner.value = if (isEnglish()) "Waist measurement deleted." else "Mesure supprimée."
+            _statusBanner.value = activeStrings().vmWaistDeleted
         }
     }
 
@@ -1028,27 +992,20 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
     ) {
         viewModelScope.launch {
             val ctx = getApplication<Application>()
-            val effectiveEn = (langOverride ?: uiState.value.profile?.appLanguage ?: AppLanguage.FR) == AppLanguage.EN
+            val effectiveLang = langOverride ?: activeLanguage()
+            val s = activeStrings(effectiveLang)
             when (val availability = HealthConnectManager.checkAvailability(ctx)) {
                 HealthConnectAvailability.UNAVAILABLE -> {
                     _healthConnectState.value = HealthConnectSyncState(
                         availability = availability,
-                        unavailableReason = if (effectiveEn) {
-                            "Health Connect is not available on this device (built into Android 14+ AOSP). Manual tracking remains 100% available."
-                        } else {
-                            "Health Connect n'est pas disponible sur cet appareil (intégré nativement dès Android 14+). Le suivi manuel reste 100 % fonctionnel."
-                        },
+                        unavailableReason = s.vmHcUnavailableAosp,
                         canInstallFromPlayStore = false
                     )
                 }
                 HealthConnectAvailability.UPDATE_OR_INSTALL_REQUIRED -> {
                     _healthConnectState.value = HealthConnectSyncState(
                         availability = availability,
-                        unavailableReason = if (effectiveEn) {
-                            "Health Connect requires Android 14+ (built-in) or the optional Health Connect provider on Android 9–13. Manual tracking remains 100% available."
-                        } else {
-                            "Health Connect nécessite Android 14+ (intégré au système) ou le module Health Connect sur Android 9–13. Le suivi manuel reste 100 % fonctionnel."
-                        },
+                        unavailableReason = s.vmHcUpdateRequired,
                         canInstallFromPlayStore = false
                     )
                 }
@@ -1150,19 +1107,12 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 val backfill = if (HealthConnectManager.PERM_READ_HISTORY in granted) 90 else 0
                 syncSamsungHealthNow(silent = false, backfillDays = backfill)
             } else {
+                val s = activeStrings()
                 _healthConnectState.value = _healthConnectState.value.copy(
                     permissionGranted = false,
-                    lastSyncError = if (isEnglish()) {
-                        "No read permission granted. Allow at least one data type (e.g., steps, sleep, weight) in Health Connect."
-                    } else {
-                        "Aucune permission de lecture accordée. Autorisez au moins un type de donnée (pas, sommeil, poids…) dans Health Connect."
-                    }
+                    lastSyncError = s.vmHcNoPermissionDetail
                 )
-                _statusBanner.value = if (isEnglish()) {
-                    "Health Connect permissions not granted."
-                } else {
-                    "Autorisations Health Connect non accordées."
-                }
+                _statusBanner.value = s.vmHcNoPermissionBanner
             }
         }
     }
@@ -1243,11 +1193,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 isBackfilling = false,
                 lastSyncError = null
             )
-            _statusBanner.value = if (isEnglish()) {
-                "Samsung Health sync paused."
-            } else {
-                "Synchronisation Samsung Health mise en pause."
-            }
+            _statusBanner.value = activeStrings().vmHcPausedBanner
         }
     }
 
@@ -1281,21 +1227,14 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                     repository.saveProfile(currentProfile.copy(healthConnectEnabled = true))
                 }
 
-                val isEn = isEnglish()
-                val timeStr = SimpleDateFormat("HH:mm", if (isEn) Locale.US else Locale.FRANCE).format(Date(payload.syncedAtMs))
+                val activeLang = currentProfile?.appLanguage ?: activeLanguage()
+                val activeStrings = activeStrings(activeLang)
+                val timeStr = SimpleDateFormat("HH:mm", activeLang.toLocale()).format(Date(payload.syncedAtMs))
                 val backfillMsg = if (isBackfillRun) {
                     if (backfilledDaysCount > 0 || importedWeights > 0) {
-                        if (isEn) {
-                            "History imported (${safeBackfill}d): $backfilledDaysCount active day(s), $importedWeights weigh-in(s)."
-                        } else {
-                            "Historique importé ($safeBackfill j) : $backfilledDaysCount j synchronisés, $importedWeights pesée(s)."
-                        }
+                        activeStrings.vmHcBackfillSuccess(safeBackfill, backfilledDaysCount, importedWeights)
                     } else {
-                        if (isEn) {
-                            "No earlier data available in the last $safeBackfill days."
-                        } else {
-                            "Aucune donnée antérieure disponible sur les $safeBackfill derniers jours."
-                        }
+                        activeStrings.vmHcBackfillEmpty(safeBackfill)
                     }
                 } else _healthConnectState.value.backfillSummary
 
@@ -1328,11 +1267,10 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 SteadyPaceSummaryWidgetProvider.requestUpdate(ctx)
                 notificationStore.clearHealthConnectFailure()
                 SteadyPaceNotificationManager.cancel(getApplication(), NotificationType.HEALTH_CONNECT_PAUSED)
-                val activeStrings = stringsFor(currentProfile?.appLanguage ?: uiState.value.profile?.appLanguage ?: AppLanguage.FR)
                 val neutralMode = currentProfile?.neutralWellnessMode == true
                 if (!silent) {
                     _statusBanner.value = if (isBackfillRun) {
-                        backfillMsg ?: if (isEn) "History import complete." else "Synchronisation historique terminée."
+                        backfillMsg ?: activeStrings.vmHcBackfillDone
                     } else {
                         activeStrings.hcRefreshedBanner(
                             steps = payload.todaySteps,
@@ -1344,7 +1282,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (e: SecurityException) {
                 Log.w(TAG, "Health Connect permission missing during sync", e)
                 notificationStore.recordHealthConnectFailure(System.currentTimeMillis())
-                val errStrings = stringsFor(uiState.value.profile?.appLanguage ?: AppLanguage.FR)
+                val errStrings = activeStrings()
                 _healthConnectState.value = _healthConnectState.value.copy(
                     permissionGranted = false,
                     isSyncing = false,
@@ -1356,7 +1294,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 if (e.code == HealthConnectErrorCode.PERMISSIONS_MISSING) {
                     notificationStore.recordHealthConnectFailure(System.currentTimeMillis())
                 }
-                val errStrings = stringsFor(uiState.value.profile?.appLanguage ?: AppLanguage.FR)
+                val errStrings = activeStrings()
                 _healthConnectState.value = _healthConnectState.value.copy(
                     permissionGranted = e.code != HealthConnectErrorCode.PERMISSIONS_MISSING && _healthConnectState.value.permissionGranted,
                     isSyncing = false,
@@ -1370,7 +1308,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Health Connect sync failed", e)
-                val errStrings = stringsFor(uiState.value.profile?.appLanguage ?: AppLanguage.FR)
+                val errStrings = activeStrings()
                 _healthConnectState.value = _healthConnectState.value.copy(
                     isSyncing = false,
                     isBackfilling = false,
@@ -1397,11 +1335,11 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
     fun clearByokApiKey() {
         byokStore.clearApiKey()
         _byokTestState.value = ByokTestUiState.Idle
-        _statusBanner.value = if (isEnglish()) "Local API key cleared." else "Clé API locale effacée."
+        _statusBanner.value = activeStrings().vmByokKeyCleared
     }
 
     fun testByokConnection() {
-        val lang = uiState.value.profile?.appLanguage ?: AppLanguage.FR
+        val lang = activeLanguage()
         val cfg = byokStore.current()
         viewModelScope.launch {
             _byokTestState.value = ByokTestUiState.Testing
@@ -1420,23 +1358,14 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
         mealType: MealType,
         sourceDraftId: Long? = null
     ) {
-        val lang = uiState.value.profile?.appLanguage ?: AppLanguage.FR
-        val isEn = lang == AppLanguage.EN
+        val lang = activeLanguage()
+        val s = activeStrings(lang)
         if (description.isBlank() && photoUri == null) {
-            _mealParseState.value = MealParseUiState.Error(
-                if (isEn) "Describe your meal or select a photo."
-                else "Décrivez votre repas ou sélectionnez une photo."
-            )
+            _mealParseState.value = MealParseUiState.Error(s.vmMealDescribeOrPhoto)
             return
         }
         if (!byokStore.current().isReadyForNetworkCalls) {
-            _mealParseState.value = MealParseUiState.Error(
-                if (isEn) {
-                    "External AI (BYOK) is disabled by default in FOSS mode. Enable it in Settings → Optional AI (BYOK) with your own key, or use the local CIQUAL / Open Food Facts search."
-                } else {
-                    "L'IA externe (BYOK) est désactivée par défaut en version FOSS. Activez-la dans Paramètres → Assistant IA optionnel (BYOK) avec votre propre clé, ou utilisez CIQUAL / Open Food Facts."
-                }
-            )
+            _mealParseState.value = MealParseUiState.Error(s.vmByokDisabledError)
             return
         }
         viewModelScope.launch {
@@ -1456,22 +1385,15 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                     sourceDraftId = sourceDraftId
                 )
             } catch (e: ByokNotConfiguredException) {
-                _mealParseState.value = MealParseUiState.Error(
-                    e.message ?: if (isEn) "BYOK AI is not configured." else "L'IA BYOK n'est pas configurée."
-                )
+                _mealParseState.value = MealParseUiState.Error(e.message ?: s.vmByokNotConfigured)
             } catch (e: TimeoutCancellationException) {
                 Log.w(TAG, "BYOK meal parse timed out", e)
-                _mealParseState.value = MealParseUiState.Error(
-                    if (isEn) "AI analysis timed out. You can save this meal as an offline draft and retry later."
-                    else "L'analyse IA a expiré. Sauvegardez ce repas en brouillon pour réessayer plus tard."
-                )
+                _mealParseState.value = MealParseUiState.Error(s.vmAiTimeout)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "BYOK meal parse failed", e)
-                _mealParseState.value = MealParseUiState.Error(
-                    e.localizedMessage ?: if (isEn) "AI meal analysis failed." else "Échec de l'analyse IA du repas."
-                )
+                _mealParseState.value = MealParseUiState.Error(e.localizedMessage ?: s.vmAiMealFailed)
             }
         }
     }
@@ -1501,7 +1423,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 if (isBarcodeInput && (localMatches.isNotEmpty() || !BarcodeValidator.isValid(cleaned))) {
                     return@launch
                 }
-                val lang = uiState.value.profile?.appLanguage ?: AppLanguage.FR
+                val lang = activeLanguage()
                 val remoteSuggestions = OpenFoodFactsService.searchProducts(cleaned, pageSize = 8, lang = lang)
                 if (remoteSuggestions.isNotEmpty()) {
                     repository.cacheOpenFoodFactsProducts(remoteSuggestions)
@@ -1554,18 +1476,14 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 isOfflineFallback = false
             )
             _pendingBarcodeProduct.value = saved
-            _statusBanner.value = if (isEnglish()) {
-                "Local entry saved in Room (${saved.name})."
-            } else {
-                "Fiche locale enregistrée dans Room (${saved.name})."
-            }
+            _statusBanner.value = activeStrings().vmLocalFoodSaved(saved.name)
         }
     }
 
     fun lookupBarcode(barcode: String) {
         val validation = BarcodeValidator.validate(barcode)
-        val lang = uiState.value.profile?.appLanguage ?: AppLanguage.FR
-        val strings = stringsFor(lang)
+        val lang = activeLanguage()
+        val strings = activeStrings(lang)
         if (validation !is BarcodeValidationResult.Valid) {
             _barcodeLookupState.value = BarcodeLookupUiState.Idle
             val msg = when (validation) {
@@ -1638,11 +1556,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Barcode lookup network failure for $cleanCode: ${e.message}")
-                val reason = e.localizedMessage ?: if (lang == AppLanguage.EN) {
-                    "Network unreachable."
-                } else {
-                    "Réseau indisponible."
-                }
+                val reason = e.localizedMessage ?: strings.vmNetworkUnreachable
                 val isNetworkIssue = e is OpenFoodFactsNetworkException || e is IOException || e is TimeoutCancellationException
                 if (isNetworkIssue) {
                     _barcodeLookupState.value = BarcodeLookupUiState.OfflineNotInRoom(
@@ -1674,11 +1588,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
         val cleaned = query.trim()
         if (cleaned.length < 2) {
             _onlineFoodState.value = _onlineFoodState.value.copy(
-                errorMessage = if (isEnglish()) {
-                    "Enter at least 2 characters or a barcode."
-                } else {
-                    "Saisissez au moins 2 caractères ou un code-barres."
-                }
+                errorMessage = activeStrings().vmSearchMinChars
             )
             return
         }
@@ -1712,7 +1622,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                 }
 
-                val lang = uiState.value.profile?.appLanguage ?: AppLanguage.FR
+                val lang = activeLanguage()
                 val remoteResults = OpenFoodFactsService.searchProducts(cleaned, pageSize = 20, lang = lang)
                 if (remoteResults.isNotEmpty()) {
                     repository.cacheOpenFoodFactsProducts(remoteResults)
@@ -1750,7 +1660,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                     _onlineFoodState.value = _onlineFoodState.value.copy(
                         query = cleaned,
                         isLoading = false,
-                        errorMessage = e.localizedMessage ?: if (isEnglish()) "Online search unavailable." else "Recherche en ligne indisponible.",
+                        errorMessage = e.localizedMessage ?: activeStrings().vmOnlineSearchUnavailable,
                         isOfflineFallback = false
                     )
                 }
@@ -1888,11 +1798,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 _inAppSnoozeTick.value = System.currentTimeMillis()
             } catch (e: Exception) {
                 Log.e(TAG, "Export failed", e)
-                _statusBanner.value = if (isEnglish()) {
-                    "Export failed: ${e.localizedMessage ?: "local error"}"
-                } else {
-                    "Échec de l'export : ${e.localizedMessage ?: "erreur locale"}"
-                }
+                _statusBanner.value = activeStrings().vmExportFailed(e.localizedMessage)
             }
         }
     }
@@ -1902,6 +1808,8 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
      */
     fun exportDataToUri(uri: Uri, asCsv: Boolean) {
         viewModelScope.launch {
+            val lang = activeLanguage()
+            val s = activeStrings(lang)
             try {
                 val bytesWritten = withContext(Dispatchers.IO) {
                     val snapshot = repository.snapshotAllForExport()
@@ -1910,19 +1818,11 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 notificationStore.recordExportCompleted(currentEpochDay())
                 _inAppSnoozeTick.value = System.currentTimeMillis()
                 val fmt = if (asCsv) "CSV" else "JSON"
-                val kb = ((bytesWritten / 1024.0) * 10.0).roundToInt() / 10.0
-                _statusBanner.value = if (isEnglish()) {
-                    "Saved $fmt backup locally ($kb KB)."
-                } else {
-                    "Sauvegarde $fmt enregistrée localement ($kb Ko)."
-                }
+                val kb = LocaleFormatters.format1(bytesWritten / 1024.0, lang)
+                _statusBanner.value = s.vmSafExportSaved(fmt, kb)
             } catch (e: Exception) {
                 Log.e(TAG, "SAF export failed", e)
-                _statusBanner.value = if (isEnglish()) {
-                    "Could not save file: ${e.localizedMessage ?: "local error"}"
-                } else {
-                    "Impossible d'enregistrer le fichier : ${e.localizedMessage ?: "erreur locale"}"
-                }
+                _statusBanner.value = s.vmSafSaveFailed(e.localizedMessage)
             }
         }
     }
@@ -1939,11 +1839,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 _pendingImportPreview.value = payload
             } catch (e: Exception) {
                 Log.w(TAG, "SAF backup read failed", e)
-                _statusBanner.value = if (isEnglish()) {
-                    "Invalid JSON backup file: ${e.localizedMessage ?: "unrecognized format"}"
-                } else {
-                    "Fichier de sauvegarde JSON invalide : ${e.localizedMessage ?: "format non reconnu"}"
-                }
+                _statusBanner.value = activeStrings().vmSafInvalidJson(e.localizedMessage)
             }
         }
     }
@@ -1952,23 +1848,16 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
         val payload = _pendingImportPreview.value ?: return
         _pendingImportPreview.value = null
         viewModelScope.launch {
+            val s = activeStrings()
             try {
                 val importedCount = withContext(Dispatchers.IO) {
                     repository.importBackup(payload, replaceExisting)
                 }
                 SteadyPaceSummaryWidgetProvider.requestUpdate(getApplication())
-                _statusBanner.value = if (isEnglish()) {
-                    "Imported $importedCount record(s) into local storage."
-                } else {
-                    "$importedCount élément(s) importé(s) dans votre base locale."
-                }
+                _statusBanner.value = s.vmImportSuccess(importedCount)
             } catch (e: Exception) {
                 Log.e(TAG, "Room backup import failed", e)
-                _statusBanner.value = if (isEnglish()) {
-                    "Import failed: ${e.localizedMessage ?: "local error"}"
-                } else {
-                    "Échec de l'import : ${e.localizedMessage ?: "erreur locale"}"
-                }
+                _statusBanner.value = s.vmImportFailed(e.localizedMessage)
             }
         }
     }
@@ -1987,7 +1876,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun deleteAllLocalData() {
         viewModelScope.launch {
-            val isEn = isEnglish()
+            val erasedMsg = activeStrings().vmDataErased
             withContext(Dispatchers.IO) {
                 LocalExportManager.purgeExportCache(getApplication())
             }
@@ -2009,11 +1898,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
             _pendingMealDraftText.value = null
             _pendingImportPreview.value = null
             _lastExportResult.value = null
-            _statusBanner.value = if (isEn) {
-                "All local data has been permanently deleted."
-            } else {
-                "Toutes les données locales ont été supprimées."
-            }
+            _statusBanner.value = erasedMsg
         }
     }
 

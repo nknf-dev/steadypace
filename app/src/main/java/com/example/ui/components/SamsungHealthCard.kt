@@ -60,7 +60,7 @@ fun HealthConnectStatusPill(
     modifier: Modifier = Modifier
 ) {
     val s = LocalAppStrings.current
-    val stepsUnit = if (s.lang == AppLanguage.EN) "steps" else "pas"
+    val stepsUnit = s.stepsUnit
     val label = when {
         state.availability == HealthConnectAvailability.CHECKING -> s.hcChecking
         state.availability != HealthConnectAvailability.AVAILABLE -> s.hcUnavailable
@@ -160,7 +160,6 @@ fun SamsungHealthCard(
 ) {
     val context = LocalContext.current
     val s = LocalAppStrings.current
-    val isEn = s.lang == AppLanguage.EN
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -187,7 +186,7 @@ fun SamsungHealthCard(
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = if (isEn) "Health Connect (Activity & Weight)" else "Health Connect (Activité & Poids)",
+                        text = s.hcCardTitle,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -301,8 +300,8 @@ fun SamsungHealthCard(
                         }
 
                         if (state.hasDataInWindow) {
-                            val stepsUnit = if (isEn) "steps" else "pas"
-                            val kcalUnit = if (isEn) "active kcal" else "kcal actives"
+                            val stepsUnit = s.stepsUnit
+                            val kcalUnit = s.activeKcalUnit
                             Surface(
                                 shape = MaterialTheme.shapes.medium,
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -485,7 +484,7 @@ fun SamsungHealthCard(
                                 modifier = Modifier.weight(1f).height(48.dp).testTag("backfill_90d_button"),
                                 contentPadding = PaddingValues(horizontal = 8.dp)
                             ) {
-                                Text(if (isEn) "90d" else "90 j", maxLines = 1, softWrap = false)
+                                Text(s.hcImport90d, maxLines = 1, softWrap = false)
                             }
                         }
 
@@ -505,11 +504,11 @@ fun SamsungHealthCard(
                                 ) {
                                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                         Text(
-                                            text = if (isEn) "Export meals to Health Connect" else "Écrire les repas (NutritionRecord)",
+                                            text = s.hcExportMealsTitle,
                                             style = MaterialTheme.typography.labelLarge
                                         )
                                         Text(
-                                            text = if (isEn) "Optional bidirectional NutritionRecord sync" else "Écriture optionnelle vers Health Connect",
+                                            text = s.hcExportMealsSubtitle,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -527,11 +526,11 @@ fun SamsungHealthCard(
                                 ) {
                                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                         Text(
-                                            text = if (isEn) "Background incremental sync" else "Synchro arrière-plan (WorkManager)",
+                                            text = s.hcBgSyncTitle,
                                             style = MaterialTheme.typography.labelLarge
                                         )
                                         Text(
-                                            text = if (isEn) "Periodic lightweight sync via ChangesToken" else "Mises à jour périodiques légères (ChangesToken)",
+                                            text = s.hcBgSyncSubtitle,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )

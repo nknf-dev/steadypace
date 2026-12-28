@@ -48,15 +48,18 @@ object LocalExportManager {
     private const val MAX_IMPORT_BYTES = 10 * 1024 * 1024 // 10 MB safety cap
 
     fun buildJsonContent(snapshot: ExportSnapshot): String {
-        val isEn = snapshot.profile?.appLanguage == AppLanguage.EN
+        val lang = snapshot.profile?.appLanguage ?: AppLanguage.EN
         val root = JSONObject()
         root.put("schemaVersion", 2)
         root.put("app", OFFICIAL_APP_TITLE)
         root.put("exportedAtIso", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
         root.put(
             "disclaimer",
-            if (isEn) "Personal data exported locally. Not a medical device."
-            else "Données personnelles exportées localement. Non-dispositif médical."
+            when (lang) {
+                AppLanguage.EN -> "Personal data exported locally. Not a medical device."
+                AppLanguage.FR -> "Données personnelles exportées localement. Non-dispositif médical."
+                AppLanguage.ES -> "Datos personales exportados localmente. No es un dispositivo médico."
+            }
         )
 
         snapshot.profile?.let { p ->
@@ -188,7 +191,7 @@ object LocalExportManager {
                 .getOrDefault(DietaryPreference.OMNIVORE)
             val theme = runCatching { ThemeMode.valueOf(p.optString("themeMode")) }
                 .getOrDefault(ThemeMode.DARK)
-            val lang = AppLanguage.fromCode(p.optString("appLanguage", "fr"))
+            val lang = AppLanguage.fromCode(p.optString("appLanguage", "en"))
             val edHistory = p.optBoolean("hasEatingDisorderHistory", false)
             val neutralMode = p.optBoolean("neutralWellnessMode", edHistory)
 
@@ -372,8 +375,22 @@ object LocalExportManager {
     }
 
     fun buildCsvContent(snapshot: ExportSnapshot): String {
-        val lang = snapshot.profile?.appLanguage ?: AppLanguage.FR
-        val isEn = lang == AppLanguage.EN
+        val lang = snapshot.profile?.appLanguage ?: AppLanguage.EN
+        val weightLabel = when (lang) {
+            AppLanguage.EN -> "Weigh-in"
+            AppLanguage.FR -> "Pesée"
+            AppLanguage.ES -> "Pesaje"
+        }
+        val waistLabel = when (lang) {
+            AppLanguage.EN -> "Waist (cm)"
+            AppLanguage.FR -> "Tour de taille (cm)"
+            AppLanguage.ES -> "Cintura (cm)"
+        }
+        val dailyLogLabel = when (lang) {
+            AppLanguage.EN -> "Daily habits log"
+            AppLanguage.FR -> "Journal habitudes"
+            AppLanguage.ES -> "Registro de hábitos"
+        }
         val sb = StringBuilder()
         sb.appendLine("type,date_epoch_day,label,value_primary,protein_g,carbs_g,fat_g,fiber_g,extra")
         snapshot.weights.forEach { w ->
@@ -381,7 +398,7 @@ object LocalExportManager {
                 listOf(
                     "WEIGHT",
                     w.dateEpochDay.toString(),
-                    csvEscape(if (isEn) "Weigh-in" else "Pesée"),
+                    csvEscape(weightLabel),
                     w.weightKg.toString(),
                     "",
                     "",
@@ -396,7 +413,7 @@ object LocalExportManager {
                 listOf(
                     "WAIST",
                     w.dateEpochDay.toString(),
-                    csvEscape(if (isEn) "Waist (cm)" else "Tour de taille (cm)"),
+                    csvEscape(waistLabel),
                     w.waistCm.toString(),
                     "",
                     "",
@@ -422,17 +439,21 @@ object LocalExportManager {
             )
         }
         snapshot.dailyLogs.forEach { l ->
-            val waterVal = if (isEn) "water=${l.waterMl}ml" else "eau=${l.waterMl}ml"
-            val extraVal = if (isEn) {
-                "sleep=${l.sleepHours ?: "-"}h; steps=${l.steps}; strength=${l.resistanceTrainingDone}; mood=${l.moodScore ?: "-"}; hunger=${l.hungerScore ?: "-"}"
-            } else {
-                "sommeil=${l.sleepHours ?: "-"}h; pas=${l.steps}; muscu=${l.resistanceTrainingDone}; humeur=${l.moodScore ?: "-"}; faim=${l.hungerScore ?: "-"}"
+            val waterVal = when (lang) {
+                AppLanguage.EN -> "water=${l.waterMl}ml"
+                AppLanguage.FR -> "eau=${l.waterMl}ml"
+                AppLanguage.ES -> "agua=${l.waterMl}ml"
+            }
+            val extraVal = when (lang) {
+                AppLanguage.EN -> "sleep=${l.sleepHours ?: "-"}h; steps=${l.steps}; strength=${l.resistanceTrainingDone}; mood=${l.moodScore ?: "-"}; hunger=${l.hungerScore ?: "-"}"
+                AppLanguage.FR -> "sommeil=${l.sleepHours ?: "-"}h; pas=${l.steps}; muscu=${l.resistanceTrainingDone}; humeur=${l.moodScore ?: "-"}; faim=${l.hungerScore ?: "-"}"
+                AppLanguage.ES -> "sueño=${l.sleepHours ?: "-"}h; pasos=${l.steps}; fuerza=${l.resistanceTrainingDone}; ánimo=${l.moodScore ?: "-"}; hambre=${l.hungerScore ?: "-"}"
             }
             sb.appendLine(
                 listOf(
                     "DAILY_LOG",
                     l.dateEpochDay.toString(),
-                    csvEscape(if (isEn) "Daily habits log" else "Journal habitudes"),
+                    csvEscape(dailyLogLabel),
                     waterVal,
                     "",
                     "",

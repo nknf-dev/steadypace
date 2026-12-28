@@ -12,7 +12,7 @@ object GeminiNutritionService {
     fun buildCoachSystemPromptText(dailyContext: CoachDailyContext?): String =
         NutritionAiParser.buildCoachSystemPromptText(dailyContext)
 
-    fun sanitizeTcaNeutralText(text: String, lang: AppLanguage = AppLanguage.FR): String =
+    fun sanitizeTcaNeutralText(text: String, lang: AppLanguage = AppLanguage.EN): String =
         NutritionAiParser.sanitizeTcaNeutralText(text, lang)
 
     fun containsTcaNumericLeak(text: String): Boolean =
@@ -20,7 +20,7 @@ object GeminiNutritionService {
 
     fun sanitizeTcaNeutralReply(
         parsed: ParsedCoachReply,
-        lang: AppLanguage = AppLanguage.FR
+        lang: AppLanguage = AppLanguage.EN
     ): ParsedCoachReply = NutritionAiParser.sanitizeTcaNeutralReply(parsed, lang)
 
     fun parseCoachReplyTags(raw: String): ParsedCoachReply =
@@ -32,6 +32,6 @@ object GeminiNutritionService {
     fun parseMealEstimateJson(
         rawJson: String,
         fallbackDescription: String = "",
-        lang: AppLanguage = AppLanguage.FR
+        lang: AppLanguage = AppLanguage.EN
     ): ParsedMealEstimate = NutritionAiParser.parseMealEstimateJson(rawJson, fallbackDescription, lang)
 }

@@ -15,8 +15,8 @@ import org.robolectric.RobolectricTestRunner
 class NotificationEngineTest {
 
     @Test
-    fun allNotificationCopyRespectsCharacterLimitsInFrAndEn() {
-        val languages = listOf(AppLanguage.FR, AppLanguage.EN)
+    fun allNotificationCopyRespectsCharacterLimitsInAllSupportedLanguages() {
+        val languages = AppLanguage.entries
         for (lang in languages) {
             val messages = listOfNotNull(
                 NotificationCopy.safetyAlertCopy(lang, neutralMode = false),
@@ -53,11 +53,13 @@ class NotificationEngineTest {
 
     @Test
     fun tcaNeutralWellnessModeBlocksAdaptiveTrendAndStripsNumbersFromHydration() {
-        for (lang in listOf(AppLanguage.FR, AppLanguage.EN)) {
+        for (lang in AppLanguage.entries) {
             assertNull(NotificationCopy.adaptiveTrendCopy(lang, 14, -120, neutralMode = true))
             val hydrationNeutral = NotificationCopy.hydrationCopy(lang, 1500, neutralMode = true)
             assertFalse(hydrationNeutral.body.contains("1500"))
             assertFalse(hydrationNeutral.body.contains("1 500"))
+            assertFalse(hydrationNeutral.body.contains("1.500"))
+            assertFalse(hydrationNeutral.body.contains("1,500"))
             assertFalse(hydrationNeutral.body.contains("ml"))
         }
     }

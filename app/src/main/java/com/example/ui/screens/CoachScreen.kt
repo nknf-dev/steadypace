@@ -148,7 +148,6 @@ fun CoachScreen(
             }
 
             // Engine mode badge (100% Local EBM by default, or user-configured BYOK)
-            val isEn = s.lang == AppLanguage.EN
             val isByokActive = byokConfig.isReadyForNetworkCalls
             Surface(
                 shape = MaterialTheme.shapes.medium,
@@ -179,11 +178,9 @@ fun CoachScreen(
                         )
                         Text(
                             text = if (isByokActive) {
-                                if (isEn) "BYOK active • ${byokConfig.provider.label(s.lang)} (${byokConfig.modelName})"
-                                else "BYOK actif • ${byokConfig.provider.label(s.lang)} (${byokConfig.modelName})"
+                                s.coachModeByokActive(byokConfig.provider.label(s.lang), byokConfig.modelName)
                             } else {
-                                if (isEn) "100% local EBM Coach • Offline & private (BYOK optional)"
-                                else "Coach EBM 100 % local • Hors-ligne & privé (BYOK optionnel)"
+                                s.coachModeLocalDefault
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -193,7 +190,7 @@ fun CoachScreen(
                     }
                     Icon(
                         imageVector = Icons.Rounded.Tune,
-                        contentDescription = if (isEn) "Configure BYOK AI" else "Configurer l'IA BYOK",
+                        contentDescription = s.coachConfigureByokCd,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )

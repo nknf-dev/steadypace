@@ -117,7 +117,7 @@ fun OnboardingScreen(
 ) {
     val context = LocalContext.current
 
-    var selectedLang by remember { mutableStateOf(AppLanguage.detectDeviceDefault()) }
+    var selectedLang by remember { mutableStateOf(AppLanguage.EN) }
     var step by rememberSaveable { mutableIntStateOf(0) }
     var displayName by rememberSaveable { mutableStateOf("") }
     var ageText by rememberSaveable { mutableStateOf("34") }
@@ -145,7 +145,8 @@ fun OnboardingScreen(
         step--
     }
 
-    CompositionLocalProvider(LocalAppStrings provides stringsFor(selectedLang)) {
+    val activeStrings = remember(context, selectedLang) { stringsFor(selectedLang, context) }
+    CompositionLocalProvider(LocalAppStrings provides activeStrings) {
         val s = LocalAppStrings.current
 
         val parsedAge = ageText.toIntOrNull()
@@ -176,7 +177,7 @@ fun OnboardingScreen(
             val weight = parsedWeight?.coerceIn(35.0, 260.0) ?: 78.0
             val waist = waistText.replace(',', '.').toDoubleOrNull()?.coerceIn(45.0, 200.0)
             UserProfile(
-                displayName = displayName.trim().ifEmpty { if (selectedLang == AppLanguage.EN) "Friend" else "Utilisateur" },
+                displayName = displayName.trim().ifEmpty { s.defaultUserName },
                 age = age,
                 biologicalSex = sex,
                 showMenstrualCycleContext = showMenstrualCycle,
@@ -389,7 +390,12 @@ fun OnboardingScreen(
                                                             .height(48.dp)
                                                             .testTag("onboarding_lang_${langOption.code}")
                                                     ) {
-                                                        Text(langOption.nativeLabel, maxLines = 1, softWrap = false)
+                                                        Text(
+                                                            text = langOption.nativeLabel,
+                                                            maxLines = 1,
+                                                            softWrap = false,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
                                                     }
                                                 }
                                             }
@@ -849,7 +855,7 @@ fun OnboardingScreen(
                                                     tint = MaterialTheme.colorScheme.primary
                                                 )
                                                 Text(
-                                                    text = "Samsung Health (Health Connect)",
+                                                    text = s.hcCardTitle,
                                                     style = MaterialTheme.typography.titleMedium,
                                                     modifier = Modifier.weight(1f, fill = false)
                                                 )
@@ -947,8 +953,8 @@ fun OnboardingScreen(
                                     }
 
                                     // Compact starting benchmarks recap (TCA-safe)
-                                    val kcalUnit = if (selectedLang == AppLanguage.EN) "kcal/d" else "kcal/j"
-                                    val dayUnit = if (selectedLang == AppLanguage.EN) "/ d" else "/ j"
+                                    val kcalUnit = s.kcalPerDayShort
+                                    val dayUnit = s.perDaySpaced
                                     Surface(
                                         shape = MaterialTheme.shapes.large,
                                         color = MaterialTheme.colorScheme.surfaceContainerLow

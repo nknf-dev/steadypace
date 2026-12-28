@@ -1,1197 +1,725 @@
 package com.example.domain
 
+import android.content.Context
+import android.content.res.Configuration
+import androidx.annotation.StringRes
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.example.R
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 const val OFFICIAL_APP_TITLE = "SteadyPace: Gentle Weight & Meal Coach"
 
+/**
+ * Supported interface languages in strict left-to-right display order:
+ * 1. English (default / first choice)
+ * 2. Français (second choice)
+ * 3. Español (third choice)
+ */
 enum class AppLanguage(val code: String, val nativeLabel: String) {
+    EN("en", "English"),
     FR("fr", "Français"),
-    EN("en", "English");
+    ES("es", "Español");
+
+    fun toLocale(): Locale = when (this) {
+        EN -> Locale.ENGLISH
+        FR -> Locale.FRENCH
+        ES -> Locale.forLanguageTag("es")
+    }
 
     companion object {
-        fun fromCode(code: String?): AppLanguage = when (code?.lowercase(Locale.ROOT)) {
-            "en" -> EN
-            else -> FR
+        fun fromCode(code: String?): AppLanguage = when (code?.lowercase(Locale.ROOT)?.trim()) {
+            "fr" -> FR
+            "es" -> ES
+            else -> EN
         }
 
         fun detectDeviceDefault(): AppLanguage {
             val lang = Locale.getDefault().language.lowercase(Locale.ROOT)
-            return if (lang.startsWith("en")) EN else FR
+            return when {
+                lang.startsWith("fr") -> FR
+                lang.startsWith("es") -> ES
+                else -> EN
+            }
         }
     }
 }
 
-fun BiologicalSex.label(lang: AppLanguage): String = when (lang) {
-    AppLanguage.FR -> labelFr
-    AppLanguage.EN -> when (this) {
-        BiologicalSex.FEMALE -> "Female"
-        BiologicalSex.MALE -> "Male"
-        BiologicalSex.NEUTRAL -> "Neutral / Custom"
+/**
+ * Resolves localized strings strictly from isolated Android resource buckets:
+ * - `res/values/strings.xml` (English default)
+ * - `res/values-fr/strings.xml` (French)
+ * - `res/values-es/strings.xml` (Spanish)
+ */
+object AppResourceStrings {
+    @Volatile
+    private var appContext: Context? = null
+    private val cachedContexts = ConcurrentHashMap<AppLanguage, Context>()
+
+    fun bind(context: Context) {
+        val applicationContext = context.applicationContext ?: context
+        if (appContext !== applicationContext) {
+            appContext = applicationContext
+            cachedContexts.clear()
+        }
+    }
+
+    fun localizedContext(lang: AppLanguage, baseContext: Context? = null): Context {
+        if (baseContext != null && appContext == null) {
+            bind(baseContext)
+        }
+        val base = appContext ?: baseContext
+            ?: error("AppResourceStrings is not bound to an Android Context.")
+        return cachedContexts.getOrPut(lang) {
+            val config = Configuration(base.resources.configuration)
+            config.setLocale(lang.toLocale())
+            base.createConfigurationContext(config)
+        }
+    }
+
+    fun getString(
+        lang: AppLanguage,
+        @StringRes resId: Int,
+        vararg formatArgs: Any,
+        context: Context? = null
+    ): String {
+        val localized = localizedContext(lang, context)
+        return if (formatArgs.isEmpty()) {
+            localized.getString(resId)
+        } else {
+            localized.getString(resId, *formatArgs)
+        }
     }
 }
 
-fun ActivityLevel.label(lang: AppLanguage): String = when (lang) {
-    AppLanguage.FR -> labelFr
-    AppLanguage.EN -> when (this) {
-        ActivityLevel.SEDENTARY -> "Sedentary"
-        ActivityLevel.LIGHT -> "Lightly active"
-        ActivityLevel.MODERATE -> "Moderately active"
-        ActivityLevel.ACTIVE -> "Very active"
-        ActivityLevel.VERY_ACTIVE -> "Athlete"
+fun BiologicalSex.label(lang: AppLanguage): String = AppResourceStrings.getString(
+    lang,
+    when (this) {
+        BiologicalSex.FEMALE -> R.string.sex_female
+        BiologicalSex.MALE -> R.string.sex_male
+        BiologicalSex.NEUTRAL -> R.string.sex_neutral
     }
-}
+)
 
-fun ActivityLevel.description(lang: AppLanguage): String = when (lang) {
-    AppLanguage.FR -> descriptionFr
-    AppLanguage.EN -> when (this) {
-        ActivityLevel.SEDENTARY -> "Desk job, < 5,000 steps/day"
-        ActivityLevel.LIGHT -> "5,000–7,500 steps/day, light movement"
-        ActivityLevel.MODERATE -> "7,500–10,000 steps/day, active routine"
-        ActivityLevel.ACTIVE -> "10,000–12,500 steps/day or physical job"
-        ActivityLevel.VERY_ACTIVE -> "> 12,500 steps/day + high training volume"
+fun ActivityLevel.label(lang: AppLanguage): String = AppResourceStrings.getString(
+    lang,
+    when (this) {
+        ActivityLevel.SEDENTARY -> R.string.activity_sedentary
+        ActivityLevel.LIGHT -> R.string.activity_light
+        ActivityLevel.MODERATE -> R.string.activity_moderate
+        ActivityLevel.ACTIVE -> R.string.activity_active
+        ActivityLevel.VERY_ACTIVE -> R.string.activity_very_active
     }
-}
+)
 
-fun ActivityDataSource.label(lang: AppLanguage): String = when (lang) {
-    AppLanguage.FR -> labelFr
-    AppLanguage.EN -> when (this) {
-        ActivityDataSource.MANUAL -> "Manual"
-        ActivityDataSource.HEALTH_CONNECT -> "Health Connect"
+fun ActivityLevel.description(lang: AppLanguage): String = AppResourceStrings.getString(
+    lang,
+    when (this) {
+        ActivityLevel.SEDENTARY -> R.string.activity_sedentary_desc
+        ActivityLevel.LIGHT -> R.string.activity_light_desc
+        ActivityLevel.MODERATE -> R.string.activity_moderate_desc
+        ActivityLevel.ACTIVE -> R.string.activity_active_desc
+        ActivityLevel.VERY_ACTIVE -> R.string.activity_very_active_desc
     }
-}
+)
 
-fun DeficitDifficulty.label(lang: AppLanguage): String = when (lang) {
-    AppLanguage.FR -> labelFr
-    AppLanguage.EN -> when (this) {
-        DeficitDifficulty.MAINTENANCE -> "Maintenance"
-        DeficitDifficulty.EASY_SUSTAINABLE -> "Gentle / Sustainable"
-        DeficitDifficulty.MODERATE -> "Moderate"
-        DeficitDifficulty.DIFFICULT -> "Challenging"
-        DeficitDifficulty.VERY_STRICT -> "Very strict"
+fun ActivityDataSource.label(lang: AppLanguage): String = AppResourceStrings.getString(
+    lang,
+    when (this) {
+        ActivityDataSource.MANUAL -> R.string.source_manual
+        ActivityDataSource.HEALTH_CONNECT -> R.string.source_health_connect
     }
-}
+)
 
-fun DeficitDifficulty.shortHint(lang: AppLanguage): String = when (lang) {
-    AppLanguage.FR -> shortHintFr
-    AppLanguage.EN -> when (this) {
-        DeficitDifficulty.MAINTENANCE -> "Calorie balance without a deficit"
-        DeficitDifficulty.EASY_SUSTAINABLE -> "Comfortable pace, easy to sustain"
-        DeficitDifficulty.MODERATE -> "Solid balance between progress and satiety"
-        DeficitDifficulty.DIFFICULT -> "Requires high consistency and ample protein"
-        DeficitDifficulty.VERY_STRICT -> "Higher fatigue risk — monitor hunger and recovery"
+fun DeficitDifficulty.label(lang: AppLanguage): String = AppResourceStrings.getString(
+    lang,
+    when (this) {
+        DeficitDifficulty.MAINTENANCE -> R.string.difficulty_maintenance
+        DeficitDifficulty.EASY_SUSTAINABLE -> R.string.difficulty_easy
+        DeficitDifficulty.MODERATE -> R.string.difficulty_moderate
+        DeficitDifficulty.DIFFICULT -> R.string.difficulty_difficult
+        DeficitDifficulty.VERY_STRICT -> R.string.difficulty_very_strict
     }
-}
+)
 
-fun ChecklistHabit.label(lang: AppLanguage): String = when (lang) {
-    AppLanguage.FR -> labelFr
-    AppLanguage.EN -> when (this) {
-        ChecklistHabit.WATER -> "Hit hydration target"
-        ChecklistHabit.CALORIE_BUDGET -> "Stay within calorie budget"
-        ChecklistHabit.STEPS_ACTIVITY -> "Daily steps / movement"
-        ChecklistHabit.MORNING_WEIGH_IN -> "Morning weigh-in"
+fun DeficitDifficulty.shortHint(lang: AppLanguage): String = AppResourceStrings.getString(
+    lang,
+    when (this) {
+        DeficitDifficulty.MAINTENANCE -> R.string.difficulty_maintenance_hint
+        DeficitDifficulty.EASY_SUSTAINABLE -> R.string.difficulty_easy_hint
+        DeficitDifficulty.MODERATE -> R.string.difficulty_moderate_hint
+        DeficitDifficulty.DIFFICULT -> R.string.difficulty_difficult_hint
+        DeficitDifficulty.VERY_STRICT -> R.string.difficulty_very_strict_hint
     }
-}
+)
 
-fun DietaryPreference.label(lang: AppLanguage): String = when (lang) {
-    AppLanguage.FR -> labelFr
-    AppLanguage.EN -> when (this) {
-        DietaryPreference.OMNIVORE -> "Omnivore"
-        DietaryPreference.MEDITERRANEAN -> "Mediterranean"
-        DietaryPreference.PESCATARIAN -> "Pescatarian"
-        DietaryPreference.VEGETARIAN -> "Vegetarian"
-        DietaryPreference.VEGAN -> "Vegan"
-        DietaryPreference.HIGH_PROTEIN -> "High-protein"
+fun ChecklistHabit.label(lang: AppLanguage): String = AppResourceStrings.getString(
+    lang,
+    when (this) {
+        ChecklistHabit.WATER -> R.string.habit_water
+        ChecklistHabit.CALORIE_BUDGET -> R.string.habit_calorie_budget
+        ChecklistHabit.STEPS_ACTIVITY -> R.string.habit_steps_activity
+        ChecklistHabit.MORNING_WEIGH_IN -> R.string.habit_morning_weigh_in
     }
-}
+)
 
-fun ThemeMode.label(lang: AppLanguage): String = when (lang) {
-    AppLanguage.FR -> labelFr
-    AppLanguage.EN -> when (this) {
-        ThemeMode.SYSTEM -> "System"
-        ThemeMode.LIGHT -> "Light"
-        ThemeMode.DARK -> "Dark"
+fun DietaryPreference.label(lang: AppLanguage): String = AppResourceStrings.getString(
+    lang,
+    when (this) {
+        DietaryPreference.OMNIVORE -> R.string.diet_omnivore
+        DietaryPreference.MEDITERRANEAN -> R.string.diet_mediterranean
+        DietaryPreference.PESCATARIAN -> R.string.diet_pescatarian
+        DietaryPreference.VEGETARIAN -> R.string.diet_vegetarian
+        DietaryPreference.VEGAN -> R.string.diet_vegan
+        DietaryPreference.HIGH_PROTEIN -> R.string.diet_high_protein
     }
-}
+)
 
-fun MealType.label(lang: AppLanguage): String = when (lang) {
-    AppLanguage.FR -> labelFr
-    AppLanguage.EN -> when (this) {
-        MealType.BREAKFAST -> "Breakfast"
-        MealType.LUNCH -> "Lunch"
-        MealType.DINNER -> "Dinner"
-        MealType.SNACK -> "Snack"
+fun ThemeMode.label(lang: AppLanguage): String = AppResourceStrings.getString(
+    lang,
+    when (this) {
+        ThemeMode.SYSTEM -> R.string.theme_system
+        ThemeMode.LIGHT -> R.string.theme_light
+        ThemeMode.DARK -> R.string.theme_dark
     }
-}
+)
 
+fun MealType.label(lang: AppLanguage): String = AppResourceStrings.getString(
+    lang,
+    when (this) {
+        MealType.BREAKFAST -> R.string.meal_breakfast
+        MealType.LUNCH -> R.string.meal_lunch
+        MealType.DINNER -> R.string.meal_dinner
+        MealType.SNACK -> R.string.meal_snack
+    }
+)
+
+/**
+ * Resource-backed string facade for the active [AppLanguage].
+ * Every string is loaded strictly from `res/values/`, `res/values-fr/`, or `res/values-es/`.
+ */
 class AppStrings(
     val lang: AppLanguage,
-    // Navigation tabs
-    val tabHome: String,
-    val tabMeals: String,
-    val tabTracking: String,
-    val tabCoach: String,
-    // Common actions & labels
-    val today: String,
-    val save: String,
-    val cancel: String,
-    val add: String,
-    val delete: String,
-    val retry: String,
-    val back: String,
-    val close: String,
-    val share: String,
-    val understood: String,
-    val settingsCd: String,
-    val prevDayCd: String,
-    val nextDayCd: String,
-    val pickDateCd: String,
-    val clearCd: String,
-    val protShort: String,
-    val carbsShort: String,
-    val fatShort: String,
-    val fiberShort: String,
-    // Dashboard / Home
-    val greetingPrefix: String,
-    val neutralWellnessBadge: String,
-    val wellnessTodayTitle: String,
-    val mealsLoggedCount: (Int) -> String,
-    val dailyKcalGoal: String,
-    val kcalRemaining: String,
-    val kcalOverToday: String,
-    val proteinLabel: String,
-    val fiberLabel: String,
-    val hydrationLabel: String,
-    val stepsLabel: String,
-    val activeLabel: String,
-    val checklistTitle: String,
-    val checklistAuto: String,
-    val checklistManual: String,
-    val checklistCompletedCd: String,
-    val checklistPendingCd: String,
-    val pinnedRuleTitle: String,
-    val trendsTitle: String,
-    val deltaEmaLabel: String,
-    val day1Label: String,
-    val energyLabel: String,
-    val adherenceLabel: String,
-    val plateauBanner: String,
-    // Health Connect
-    val hcChecking: String,
-    val hcUnavailable: String,
-    val hcSyncing: String,
-    val hcPaused: String,
-    val hcConnectCta: String,
-    val hcRefreshCd: String,
-    val hcInstallPlayStore: String,
-    val hcConnectDescription: String,
-    val hcAlreadyGrantedPaused: String,
-    val hcReactivateBtn: String,
-    val hcConnectedPrefix: String,
-    val hcSyncedAt: (String) -> String,
-    val hcNoDataToday: String,
-    val hcHistoricalNotice: String,
-    val hcRefreshingBtn: String,
-    val hcRefreshBtn: String,
-    val hcOpenSettingsCd: String,
-    val hcPauseCd: String,
-    val hcImport7d: String,
-    val hcImport30d: String,
-    // Repas / Meals
-    val geminiTitle: String,
-    val geminiInputLabel: String,
-    val geminiPhotoBtn: String,
-    val geminiChangePhotoBtn: String,
-    val geminiCameraBtn: String,
-    val geminiGalleryBtn: String,
-    val geminiRemovePhotoCd: String,
-    val geminiCameraUnavailable: String,
-    val geminiEstimateBtn: String,
-    val geminiAnalyzingBtn: String,
-    val geminiSaveDraftBtn: String,
-    val offlineDraftsTitle: String,
-    val offlineDraftRetryBtn: String,
-    val pendingLabel: String,
-    val loggedMealsTitle: (Int) -> String,
-    val duplicateMealCd: String,
-    val deleteMealCd: String,
-    val searchFoodTitle: String,
-    val searchPlaceholder: String,
-    val searchBtn: String,
-    val offSearching: String,
-    val offIdleHint: String,
-    val offNoResults: (String) -> String,
-    val offResultsHint: (Int) -> String,
-    val offFallbackGeminiBtn: String,
-    val offSaveOfflineDraftBtn: String,
-    val manualEntryBtn: String,
-    val manualEntryTitle: (String) -> String,
-    val mealNameLabel: String,
-    val mealReviewTitle: String,
-    val confidencePrefix: String,
-    val portionMode100g: String,
-    val portionModeServing: String,
-    val portionModeExact: String,
-    val portionGramsLabel: String,
-    val portionReferencePrefix: String,
-    // Suivi / Tracking
-    val trackingTitle: String,
-    val weighInCardTitle: String,
-    val weightKgLabel: String,
-    val waistCmOptionalLabel: String,
-    val hydrationContextPrompt: String,
-    val tagNone: String,
-    val tagSaltyMeal: String,
-    val tagIntenseWorkout: String,
-    val tagShortSleep: String,
-    val tagMenstrualCycle: String,
-    val saveWeighInBtn: String,
-    val recentWeighInsTitle: String,
-    val deleteWeighInCd: String,
-    val neutralTrackingNotice: String,
-    val sleepTitle: String,
-    val addWaterCd: String,
-    val removeWaterCd: String,
-    val activityJournalTitle: String,
-    val dailyStepsLabel: String,
-    val cardioMinLabel: String,
-    val activeKcalDetectedNote: (Int) -> String,
-    val activityMergeRuleNote: String,
-    val strengthTrainingTitle: String,
-    val strengthTrainingSubtitle: String,
-    val wellbeingTitle: String,
-    val wellbeingEmptyHint: String,
-    val moodLabel: String,
-    val hungerLabel: String,
-    val stressLabel: String,
-    val collapseWellbeingCd: String,
-    val expandWellbeingCd: String,
-    val formulaLine: (Int, Int, Int) -> String,
-    val workoutsPerWeek: (Int) -> String,
-    val tdeeIntegratedNote: (Int) -> String,
-    val ifThenInputLabel: String,
-    val ifThenSaveBtn: String,
-    // Energy & Activity sliders
-    val energyGoalTitle: String,
-    val budgetPerDayLabel: String,
-    val deficitLabel: String,
-    val estimatedPaceLabel: String,
-    val paceZeroLabel: String,
-    val paceApproxLabel: (String) -> String,
-    val maintenanceMark: String,
-    val safetyFloorAppliedShort: String,
-    val activityLevelCardTitle: String,
-    val dailyActivityLabel: String,
-    val weeklyWorkoutsLabel: String,
-    val workoutUnit: (Int) -> String,
-    val tdeeEstCompact: (Int) -> String,
-    val activityBudgetFooter: (Int) -> String,
-    // Charts
-    val weightChartEmpty: String,
-    val weightChartLegendRaw: String,
-    val weightChartLegendEma: String,
-    val weightChartSmoothingNote: String,
-    // Coach IA
-    val coachTitle: String,
-    val coachNeutralWelcome: String,
-    val coachStandardWelcome: (Int, Int) -> String,
-    val coachNeutralPrompts: List<String>,
-    val coachStandardPrompts: (Int, Int) -> List<String>,
-    val coachThinking: String,
-    val coachPlaceholder: String,
-    val coachSendCd: String,
-    val coachAddToDraftBtn: String,
-    // Settings / Profile & Goals
-    val settingsProfileSubNeutral: (String, Int) -> String,
-    val settingsProfileSubStandard: (String, Int, Int, String) -> String,
-    val languageCardTitle: String,
-    val languageCardSubtitle: String,
-    val wellnessPersonalizationTitle: String,
-    val tcaSwitchTitle: String,
-    val tcaSwitchSubtitle: String,
-    val menstrualSwitchTitle: String,
-    val menstrualSwitchSubtitle: String,
-    val appearanceCardTitle: String,
-    val dataExportCardTitle: String,
-    val dataSummaryLine: (Int, Int, Int) -> String,
-    val deleteAllDataBtn: String,
-    val medicalNoticeTitle: String,
-    val medicalNoticeBody: String,
-    val exportReadyTitle: (String) -> String,
-    val exportCacheNote: String,
-    val exportShareSubject: (String) -> String,
-    val exportShareChooser: String,
-    val deleteStep1Title: String,
-    val deleteStep1Body: String,
-    val deleteStep1ExportFirstBtn: String,
-    val deleteStep1ContinueBtn: String,
-    val deleteStep2Title: String,
-    val deleteStep2Body: String,
-    val deleteConfirmKeyword: String,
-    val deleteStep2InputLabel: String,
-    val deleteStep2ConfirmBtn: String,
-    // Onboarding
-    val onboardingStepLabel: (Int) -> String,
-    val onboardingHeadline: String,
-    val onboardingSubtitle: String,
-    val onboardingMedicalTitle: String,
-    val onboardingMedicalBody: String,
-    val onboardingNameLabel: String,
-    val onboardingDisclaimerCheck: String,
-    val onboardingBioSexPrompt: String,
-    val onboardingAgeLabel: String,
-    val onboardingHeightLabel: String,
-    val onboardingWeightLabel: String,
-    val onboardingWaistLabel: String,
-    val onboardingErrAgeMissing: String,
-    val onboardingErrAdultOnly: String,
-    val onboardingErrAgeRange: String,
-    val onboardingErrHeightRange: String,
-    val onboardingErrWeightRange: String,
-    val onboardingDietTitle: String,
-    val onboardingIfThenTitle: String,
-    val onboardingIfThenCustomLabel: String,
-    val onboardingContinueBtn: String,
-    val onboardingStartBtn: String
+    private val ctx: Context
 ) {
-    val goalsSummaryTitle: String
-        get() = if (lang == AppLanguage.EN) "Personal goals" else "Objectifs personnels"
-    val goalsSummaryEditLabel: String
-        get() = if (lang == AppLanguage.EN) "Edit" else "Modifier"
-    val goalsSummaryOpenCd: String
-        get() = if (lang == AppLanguage.EN) "Open Goals & Profile" else "Ouvrir Objectifs et Profil"
-    val ifThenDropdownEmpty: String
-        get() = if (lang == AppLanguage.EN) "Choose or customize an IF-THEN rule" else "Choisir ou personnaliser une règle SI-ALORS"
-    val ifThenCustomOption: String
-        get() = if (lang == AppLanguage.EN) "Customize my rule..." else "Personnaliser ma règle..."
-    val ifThenCustomDialogTitle: String
-        get() = if (lang == AppLanguage.EN) "Custom IF-THEN rule" else "Règle SI-ALORS personnalisée"
-    val ifThenSelectRuleCd: String
-        get() = if (lang == AppLanguage.EN) "Select active IF-THEN rule" else "Choisir la règle SI-ALORS active"
-    val technicalSettingsTitle: String
-        get() = if (lang == AppLanguage.EN) "Technical Settings" else "Paramètres techniques"
-    val technicalSettingsSubtitle: String
-        get() = if (lang == AppLanguage.EN) "Language, appearance, Health Connect & local data" else "Langue, apparence, Health Connect & données locales"
-    val goalsProfileTitle: String
-        get() = if (lang == AppLanguage.EN) "Goals & Profile" else "Objectifs & Profil"
-    val goalsMacrosCardTitle: String
-        get() = if (lang == AppLanguage.EN) "Macros & hydration targets" else "Repères macros & hydratation"
-    val goalsMacrosCardSubtitle: String
-        get() = if (lang == AppLanguage.EN) {
-            "Calculated automatically from your profile and synced with your energy target."
-        } else {
-            "Calculés automatiquement à partir de votre profil et ajustés à votre budget."
-        }
-    val goalsStepsTargetLabel: String
-        get() = if (lang == AppLanguage.EN) "Steps / day" else "Pas / jour"
-    val geminiPlaceholder: String
-        get() = if (lang == AppLanguage.EN) {
-            "e.g., 150 g grilled salmon, basmati rice, and steamed broccoli"
-        } else {
-            "Ex : 150 g de saumon grillé, riz basmati et brocoli vapeur"
-        }
-    val noMealsEmptyTitle: String
-        get() = if (lang == AppLanguage.EN) "No meals logged yet" else "Aucun repas noté"
-    val noMealsEmptyHint: String
-        get() = if (lang == AppLanguage.EN) {
-            "Use Open Food Facts / CIQUAL search, Manual entry, or optional BYOK AI estimate above to add your first meal."
-        } else {
-            "Utilisez la recherche CIQUAL / Open Food Facts, la saisie manuelle ou l'estimation IA (BYOK) ci-dessus."
-        }
-    val zeroStepsEmptyHint: String
-        get() = if (lang == AppLanguage.EN) {
-            "0 steps logged for this day — enter your count below or sync Samsung Health."
-        } else {
-            "0 pas enregistrés pour ce jour — saisissez vos pas ci-dessous ou synchronisez Samsung Health."
-        }
-    val activityNeutralFooter: String
-        get() = if (lang == AppLanguage.EN) {
-            "Used to calibrate your daily movement and step benchmarks without calorie tracking."
-        } else {
-            "Sert à ajuster vos repères de mouvement quotidien et de pas, sans comptage calorique."
-        }
-    val onboardingNeutralPlanSummary: String
-        get() = if (lang == AppLanguage.EN) {
-            "Calm, weight-neutral guidance centered on regular meals, hydration, sleep, and gentle movement."
-        } else {
-            "Accompagnement serein et neutre centré sur la régularité des repas, l'hydratation, le sommeil et le mouvement doux."
-        }
-    val onboardingSkipBtn: String
-        get() = if (lang == AppLanguage.EN) "Skip" else "Passer"
-    val onboardingStep2ShortTitle: String
-        get() = if (lang == AppLanguage.EN) "Basic profile" else "Profil de base"
-    val onboardingStep2Subtitle: String
-        get() = if (lang == AppLanguage.EN) {
-            "Used only to estimate your baseline energy needs. Everything stays stored locally on your device."
-        } else {
-            "Sert uniquement à estimer vos besoins de base. Tout reste stocké localement sur votre appareil."
-        }
-    val onboardingStep3ShortTitle: String
-        get() = if (lang == AppLanguage.EN) "Pace & activity" else "Rythme & activité"
-    val onboardingStep3Subtitle: String
-        get() = if (lang == AppLanguage.EN) {
-            "Set your everyday movement and preferred energy pace. You can adjust this anytime."
-        } else {
-            "Définissez votre mouvement quotidien et votre rythme énergétique. Modifiable à tout moment."
-        }
-    val onboardingStep4ShortTitle: String
-        get() = if (lang == AppLanguage.EN) "Wellness & habits" else "Bien-être & habitudes"
-    val onboardingStep4Subtitle: String
-        get() = if (lang == AppLanguage.EN) {
-            "Optional settings to protect your peace of mind and anchor one concrete habit."
-        } else {
-            "Réglages optionnels pour préserver votre sérénité et ancrer une habitude concrète."
-        }
-    val onboardingStep5ShortTitle: String
-        get() = if (lang == AppLanguage.EN) "Connection (optional)" else "Connexion (optionnelle)"
-    val onboardingStep5Subtitle: String
-        get() = if (lang == AppLanguage.EN) {
-            "Link Samsung Health via Health Connect to sync steps and workouts automatically, or set it up later in Settings."
-        } else {
-            "Reliez Samsung Health via Health Connect pour synchroniser automatiquement vos pas et séances, ou reportez à plus tard dans les Paramètres."
-        }
-    val onboardingHcConnectedTitle: String
-        get() = if (lang == AppLanguage.EN) "Samsung Health connected" else "Samsung Health connecté"
-    val onboardingHcConnectedBody: String
-        get() = if (lang == AppLanguage.EN) {
-            "Read permissions are active. Your steps and workouts will sync automatically."
-        } else {
-            "Les autorisations de lecture sont actives. Vos pas et séances se synchroniseront automatiquement."
-        }
-    val onboardingHcLaterHint: String
-        get() = if (lang == AppLanguage.EN) {
-            "You can connect or pause Health Connect anytime from Technical Settings."
-        } else {
-            "Vous pourrez connecter ou mettre en pause Health Connect à tout moment depuis les Paramètres techniques."
-        }
-    val onboardingReadyTitle: String
-        get() = if (lang == AppLanguage.EN) "Your starting benchmarks" else "Vos repères de départ"
-    val onboardingLaterBtn: String
-        get() = if (lang == AppLanguage.EN) "Later" else "Plus tard"
-    val onboardingPillar1: String
-        get() = if (lang == AppLanguage.EN) "Clear daily energy & protein benchmarks" else "Repères quotidiens clairs en énergie et protéines"
-    val onboardingPillar2: String
-        get() = if (lang == AppLanguage.EN) "Smoothed EMA trend that ignores water spikes" else "Courbe EMA lissée contre les variations d'eau"
-    val onboardingPillar3: String
-        get() = if (lang == AppLanguage.EN) "Calm, guilt-free AI Coach & optional neutral mode" else "Coach IA calme, sans culpabilité et mode neutre optionnel"
-    val onboardingStep3NeutralShortcutTitle: String
-        get() = if (lang == AppLanguage.EN) "Prefer to skip calorie targets?" else "Préférez-vous avancer sans chiffres caloriques ?"
-    val onboardingStep3NeutralShortcutSubtitle: String
-        get() = if (lang == AppLanguage.EN) {
-            "Enable Neutral Wellness Mode (ED-safe) now to hide deficit sliders and calorie numbers."
-        } else {
-            "Activez le Mode bien-être neutre (TCA) dès maintenant pour masquer le déficit et les calories."
-        }
-    val hcErrorUnavailable: String
-        get() = if (lang == AppLanguage.EN) {
-            "Health Connect is not available on this device."
-        } else {
-            "Health Connect n'est pas disponible sur cet appareil."
-        }
-    val hcErrorPermissionsMissing: String
-        get() = if (lang == AppLanguage.EN) {
-            "Health Connect permissions are required to read Samsung Health."
-        } else {
-            "Autorisations Health Connect requises pour lire Samsung Health."
-        }
-    fun hcErrorReadFailed(detail: String?): String = if (lang == AppLanguage.EN) {
-        "Health Connect read failed: ${detail ?: "internal error"}."
+    private fun str(@StringRes id: Int): String = ctx.getString(id)
+    private fun str(@StringRes id: Int, vararg args: Any): String = ctx.getString(id, *args)
+
+    // Navigation tabs
+    val tabHome: String get() = str(R.string.tab_home)
+    val tabMeals: String get() = str(R.string.tab_meals)
+    val tabTracking: String get() = str(R.string.tab_tracking)
+    val tabCoach: String get() = str(R.string.tab_coach)
+
+    // Common actions & units
+    val today: String get() = str(R.string.today)
+    val save: String get() = str(R.string.save)
+    val cancel: String get() = str(R.string.cancel)
+    val add: String get() = str(R.string.add)
+    val delete: String get() = str(R.string.delete)
+    val retry: String get() = str(R.string.retry)
+    val back: String get() = str(R.string.back)
+    val close: String get() = str(R.string.close)
+    val share: String get() = str(R.string.share)
+    val understood: String get() = str(R.string.understood)
+    val settingsCd: String get() = str(R.string.settings_cd)
+    val prevDayCd: String get() = str(R.string.prev_day_cd)
+    val nextDayCd: String get() = str(R.string.next_day_cd)
+    val pickDateCd: String get() = str(R.string.pick_date_cd)
+    val clearCd: String get() = str(R.string.clear_cd)
+    val protShort: String get() = str(R.string.prot_short)
+    val carbsShort: String get() = str(R.string.carbs_short)
+    val fatShort: String get() = str(R.string.fat_short)
+    val fiberShort: String get() = str(R.string.fiber_short)
+    val daySuffixShort: String get() = str(R.string.day_suffix_short)
+    val kcalPerDayShort: String get() = str(R.string.kcal_per_day_short)
+    val kcalPerDayLong: String get() = str(R.string.kcal_per_day_long)
+    val perDaySpaced: String get() = str(R.string.per_day_spaced)
+    val stepsUnit: String get() = str(R.string.steps_unit)
+    val activeKcalUnit: String get() = str(R.string.active_kcal_unit)
+    val mealsUnit: String get() = str(R.string.meals_unit)
+    val colonSeparator: String get() = str(R.string.colon_separator)
+    val aiBadgeSuffix: String get() = str(R.string.ai_badge_suffix)
+    val defaultUserName: String get() = str(R.string.default_user_name)
+    val manualMealDefaultName: String get() = str(R.string.manual_meal_default_name)
+    fun barcodeProductPrompt(code: String): String = str(R.string.barcode_product_prompt, code)
+    fun moreInfoCd(title: String): String = str(R.string.more_info_cd, title)
+
+    // Dashboard / Home
+    val greetingPrefix: String get() = str(R.string.greeting_prefix)
+    val neutralWellnessBadge: String get() = str(R.string.neutral_wellness_badge)
+    val wellnessTodayTitle: String get() = str(R.string.wellness_today_title)
+    fun mealsLoggedCount(n: Int): String = str(R.string.meals_logged_count, n)
+    val dailyKcalGoal: String get() = str(R.string.daily_kcal_goal)
+    val kcalRemaining: String get() = str(R.string.kcal_remaining)
+    val kcalOverToday: String get() = str(R.string.kcal_over_today)
+    val proteinLabel: String get() = str(R.string.protein_label)
+    val fiberLabel: String get() = str(R.string.fiber_label)
+    val hydrationLabel: String get() = str(R.string.hydration_label)
+    val stepsLabel: String get() = str(R.string.steps_label)
+    val activeLabel: String get() = str(R.string.active_label)
+    val checklistTitle: String get() = str(R.string.checklist_title)
+    val checklistAuto: String get() = str(R.string.checklist_auto)
+    val checklistManual: String get() = str(R.string.checklist_manual)
+    val checklistCompletedCd: String get() = str(R.string.checklist_completed_cd)
+    val checklistPendingCd: String get() = str(R.string.checklist_pending_cd)
+    val pinnedRuleTitle: String get() = str(R.string.pinned_rule_title)
+    val trendsTitle: String get() = str(R.string.trends_title)
+    val deltaEmaLabel: String get() = str(R.string.delta_ema_label)
+    val day1Label: String get() = str(R.string.day1_label)
+    val energyLabel: String get() = str(R.string.energy_label)
+    val adherenceLabel: String get() = str(R.string.adherence_label)
+    val plateauBanner: String get() = str(R.string.plateau_banner)
+
+    // Health Connect
+    val hcCardTitle: String get() = str(R.string.hc_card_title)
+    val hcChecking: String get() = str(R.string.hc_checking)
+    val hcUnavailable: String get() = str(R.string.hc_unavailable)
+    val hcSyncing: String get() = str(R.string.hc_syncing)
+    val hcPaused: String get() = str(R.string.hc_paused)
+    val hcConnectCta: String get() = str(R.string.hc_connect_cta)
+    val hcRefreshCd: String get() = str(R.string.hc_refresh_cd)
+    val hcInstallPlayStore: String get() = str(R.string.hc_install_play_store)
+    val hcConnectDescription: String get() = str(R.string.hc_connect_description)
+    val hcAlreadyGrantedPaused: String get() = str(R.string.hc_already_granted_paused)
+    val hcReactivateBtn: String get() = str(R.string.hc_reactivate_btn)
+    val hcConnectedPrefix: String get() = str(R.string.hc_connected_prefix)
+    fun hcSyncedAt(t: String): String = str(R.string.hc_synced_at, t)
+    val hcNoDataToday: String get() = str(R.string.hc_no_data_today)
+    val hcHistoricalNotice: String get() = str(R.string.hc_historical_notice)
+    val hcRefreshingBtn: String get() = str(R.string.hc_refreshing_btn)
+    val hcRefreshBtn: String get() = str(R.string.hc_refresh_btn)
+    val hcOpenSettingsCd: String get() = str(R.string.hc_open_settings_cd)
+    val hcPauseCd: String get() = str(R.string.hc_pause_cd)
+    val hcImport7d: String get() = str(R.string.hc_import_7d)
+    val hcImport30d: String get() = str(R.string.hc_import_30d)
+    val hcImport90d: String get() = str(R.string.hc_import_90d)
+    val hcExportMealsTitle: String get() = str(R.string.hc_export_meals_title)
+    val hcExportMealsSubtitle: String get() = str(R.string.hc_export_meals_subtitle)
+    val hcBgSyncTitle: String get() = str(R.string.hc_bg_sync_title)
+    val hcBgSyncSubtitle: String get() = str(R.string.hc_bg_sync_subtitle)
+    val hcErrorUnavailable: String get() = str(R.string.hc_error_unavailable)
+    val hcErrorPermissionsMissing: String get() = str(R.string.hc_error_permissions_missing)
+    fun hcErrorReadFailed(detail: String?): String =
+        str(R.string.hc_error_read_failed, detail ?: str(R.string.hc_error_internal))
+    fun hcRefreshedBanner(steps: Int, activeKcal: Int, neutralMode: Boolean): String = if (neutralMode) {
+        str(R.string.hc_refreshed_neutral, steps)
     } else {
-        "Échec de lecture Health Connect : ${detail ?: "erreur interne"}."
+        str(R.string.hc_refreshed_standard, steps, activeKcal)
     }
-    fun hcRefreshedBanner(steps: Int, activeKcal: Int, neutralMode: Boolean): String = when {
-        neutralMode && lang == AppLanguage.EN -> "Health Connect refreshed ($steps steps)."
-        neutralMode -> "Health Connect actualisé ($steps pas)."
-        lang == AppLanguage.EN -> "Health Connect refreshed ($steps steps • $activeKcal active kcal)."
-        else -> "Health Connect actualisé ($steps pas • $activeKcal kcal actives)."
-    }
-    val emptyWeightsPlaceholder: String
-        get() = if (lang == AppLanguage.EN) "No weigh-ins or waist entries logged yet." else "Aucune pesée ni mesure de tour de taille enregistrée."
-    val editWeighInCd: String
-        get() = if (lang == AppLanguage.EN) "Edit measurement" else "Modifier cette mesure"
-    val editWeighInTitle: String
-        get() = if (lang == AppLanguage.EN) "Edit weigh-in" else "Modifier la pesée"
-    val editWaistTitle: String
-        get() = if (lang == AppLanguage.EN) "Edit waist measurement" else "Modifier le tour de taille"
-    val editBodyMetricsTitle: String
-        get() = if (lang == AppLanguage.EN) "Edit weight & waist" else "Modifier poids & tour de taille"
-    val ebmUncertaintyCardTitle: String
-        get() = if (lang == AppLanguage.EN) "Estimated ranges (uncertainty)" else "Marges d'incertitude estimées"
-    val bmrShortLabel: String
-        get() = if (lang == AppLanguage.EN) "Baseline BMR" else "Métabolisme basal (MB)"
-    val tdeeEstimateLabel: String
-        get() = if (lang == AppLanguage.EN) "Estimated TDEE" else "TDEE estimé"
-    fun uncertaintyRangeLine(lowKcal: Int, highKcal: Int, marginPct: Int): String = if (lang == AppLanguage.EN) {
-        "$lowKcal–$highKcal\u00A0kcal (±$marginPct%)"
-    } else {
-        "$lowKcal–$highKcal\u00A0kcal (±$marginPct\u00A0%)"
-    }
+    val hcRationaleTitle: String get() = str(R.string.hc_rationale_title)
+    val hcRationaleBody1: String get() = str(R.string.hc_rationale_body_1, OFFICIAL_APP_TITLE)
+    val hcRationaleBody2: String get() = str(R.string.hc_rationale_body_2)
+    val hcRationaleSettingsBtn: String get() = str(R.string.hc_rationale_settings_btn)
+
+    // Repas / Meals
+    val geminiTitle: String get() = str(R.string.gemini_title)
+    val geminiInputLabel: String get() = str(R.string.gemini_input_label)
+    val geminiPlaceholder: String get() = str(R.string.gemini_placeholder)
+    val geminiPhotoBtn: String get() = str(R.string.gemini_photo_btn)
+    val geminiChangePhotoBtn: String get() = str(R.string.gemini_change_photo_btn)
+    val geminiCameraBtn: String get() = str(R.string.gemini_camera_btn)
+    val geminiGalleryBtn: String get() = str(R.string.gemini_gallery_btn)
+    val geminiRemovePhotoCd: String get() = str(R.string.gemini_remove_photo_cd)
+    val geminiCameraUnavailable: String get() = str(R.string.gemini_camera_unavailable)
+    val geminiEstimateBtn: String get() = str(R.string.gemini_estimate_btn)
+    val geminiAnalyzingBtn: String get() = str(R.string.gemini_analyzing_btn)
+    val geminiSaveDraftBtn: String get() = str(R.string.gemini_save_draft_btn)
+    val byokChipLabel: String get() = str(R.string.byok_chip_label)
+    val byokMealsDisabledNotice: String get() = str(R.string.byok_meals_disabled_notice)
+    val offlineDraftsTitle: String get() = str(R.string.offline_drafts_title)
+    val offlineDraftRetryBtn: String get() = str(R.string.offline_draft_retry_btn)
+    val pendingLabel: String get() = str(R.string.pending_label)
+    fun loggedMealsTitle(n: Int): String = str(R.string.logged_meals_title, n)
+    val duplicateMealCd: String get() = str(R.string.duplicate_meal_cd)
+    val deleteMealCd: String get() = str(R.string.delete_meal_cd)
+    val searchFoodTitle: String get() = str(R.string.search_food_title)
+    val searchPlaceholder: String get() = str(R.string.search_placeholder)
+    val searchBtn: String get() = str(R.string.search_btn)
+    val offSearching: String get() = str(R.string.off_searching)
+    val offIdleHint: String get() = str(R.string.off_idle_hint)
+    fun offNoResults(q: String): String = str(R.string.off_no_results, q)
+    fun offResultsHint(n: Int): String = str(R.string.off_results_hint, n)
+    val offFallbackGeminiBtn: String get() = str(R.string.off_fallback_gemini_btn)
+    val offSaveOfflineDraftBtn: String get() = str(R.string.off_save_offline_draft_btn)
+    val manualEntryBtn: String get() = str(R.string.manual_entry_btn)
+    fun manualEntryTitle(mt: String): String = str(R.string.manual_entry_title, mt)
+    val mealNameLabel: String get() = str(R.string.meal_name_label)
+    val mealReviewTitle: String get() = str(R.string.meal_review_title)
+    val confidencePrefix: String get() = str(R.string.confidence_prefix)
+    val portionMode100g: String get() = str(R.string.portion_mode_100g)
+    val portionModeServing: String get() = str(R.string.portion_mode_serving)
+    val portionModeExact: String get() = str(R.string.portion_mode_exact)
+    val portionGramsLabel: String get() = str(R.string.portion_grams_label)
+    val portionReferencePrefix: String get() = str(R.string.portion_reference_prefix)
+    val noMealsEmptyTitle: String get() = str(R.string.no_meals_empty_title)
+    val noMealsEmptyHint: String get() = str(R.string.no_meals_empty_hint)
+
+    // Barcode & local catalog
+    val barcodeScanCd: String get() = str(R.string.barcode_scan_cd)
+    val barcodeDialogTitle: String get() = str(R.string.barcode_dialog_title)
+    val barcodeDialogHint: String get() = str(R.string.barcode_dialog_hint)
+    val barcodeInputLabel: String get() = str(R.string.barcode_input_label)
+    val barcodeInvalidHint: String get() = str(R.string.barcode_invalid_hint)
+    val barcodeChecksumError: String get() = str(R.string.barcode_checksum_error)
+    val barcodeNoCameraFallbackHint: String get() = str(R.string.barcode_no_camera_fallback_hint)
+    val barcodeRecentCacheHeading: String get() = str(R.string.barcode_recent_cache_heading)
+    val barcodeFoundInRoomBadge: String get() = str(R.string.barcode_found_in_room_badge)
+    val barcodeOfflineTitle: String get() = str(R.string.barcode_offline_title)
+    fun barcodeOfflineBody(code: String): String = str(R.string.barcode_offline_body, code)
+    val barcodeUnknownTitle: String get() = str(R.string.barcode_unknown_title)
+    fun barcodeUnknownBody(code: String): String = str(R.string.barcode_unknown_body, code)
+    val createLocalFoodBtn: String get() = str(R.string.create_local_food_btn)
+    val createLocalFoodDialogTitle: String get() = str(R.string.create_local_food_dialog_title)
+    val localFoodSavedBadge: String get() = str(R.string.local_food_saved_badge)
+    val brandOptionalLabel: String get() = str(R.string.brand_optional_label)
+    val kcalPer100gLabel: String get() = str(R.string.kcal_per_100g_label)
+    val servingGramsOptionalLabel: String get() = str(R.string.serving_grams_optional_label)
+    val barcodeCameraScanBtn: String get() = str(R.string.barcode_camera_scan_btn)
+    val barcodeLookupBtn: String get() = str(R.string.barcode_lookup_btn)
+    val localCiqualBadge: String get() = str(R.string.local_ciqual_badge)
+    val localCacheBadge: String get() = str(R.string.local_cache_badge)
+    val offlineLocalFallbackNotice: String get() = str(R.string.offline_local_fallback_notice)
+    val notFoundAiFallbackTitle: String get() = str(R.string.not_found_ai_fallback_title)
+    val notFoundAiFallbackBody: String get() = str(R.string.not_found_ai_fallback_body)
+    val estimateWithAiBtn: String get() = str(R.string.estimate_with_ai_btn)
+
+    // Tracking / Suivi
+    val trackingTitle: String get() = str(R.string.tracking_title)
+    val weighInCardTitle: String get() = str(R.string.weigh_in_card_title)
+    val weightKgLabel: String get() = str(R.string.weight_kg_label)
+    val waistCmOptionalLabel: String get() = str(R.string.waist_cm_optional_label)
+    val hydrationContextPrompt: String get() = str(R.string.hydration_context_prompt)
+    val tagNone: String get() = str(R.string.tag_none)
+    val tagSaltyMeal: String get() = str(R.string.tag_salty_meal)
+    val tagIntenseWorkout: String get() = str(R.string.tag_intense_workout)
+    val tagShortSleep: String get() = str(R.string.tag_short_sleep)
+    val tagMenstrualCycle: String get() = str(R.string.tag_menstrual_cycle)
+    val saveWeighInBtn: String get() = str(R.string.save_weigh_in_btn)
+    val recentWeighInsTitle: String get() = str(R.string.recent_weigh_ins_title)
+    val deleteWeighInCd: String get() = str(R.string.delete_weigh_in_cd)
+    val neutralTrackingNotice: String get() = str(R.string.neutral_tracking_notice)
+    val sleepTitle: String get() = str(R.string.sleep_title)
+    val addWaterCd: String get() = str(R.string.add_water_cd)
+    val removeWaterCd: String get() = str(R.string.remove_water_cd)
+    val activityJournalTitle: String get() = str(R.string.activity_journal_title)
+    val dailyStepsLabel: String get() = str(R.string.daily_steps_label)
+    val cardioMinLabel: String get() = str(R.string.cardio_min_label)
+    fun activeKcalDetectedNote(kcal: Int): String = str(R.string.active_kcal_detected_note, kcal)
+    val activityMergeRuleNote: String get() = str(R.string.activity_merge_rule_note)
+    val strengthTrainingTitle: String get() = str(R.string.strength_training_title)
+    val strengthTrainingSubtitle: String get() = str(R.string.strength_training_subtitle)
+    val wellbeingTitle: String get() = str(R.string.wellbeing_title)
+    val wellbeingEmptyHint: String get() = str(R.string.wellbeing_empty_hint)
+    val moodLabel: String get() = str(R.string.mood_label)
+    val hungerLabel: String get() = str(R.string.hunger_label)
+    val stressLabel: String get() = str(R.string.stress_label)
+    val collapseWellbeingCd: String get() = str(R.string.collapse_wellbeing_cd)
+    val expandWellbeingCd: String get() = str(R.string.expand_wellbeing_cd)
+    val zeroStepsEmptyHint: String get() = str(R.string.zero_steps_empty_hint)
+    val emptyWeightsPlaceholder: String get() = str(R.string.empty_weights_placeholder)
+    val editWeighInCd: String get() = str(R.string.edit_weigh_in_cd)
+    val editWeighInTitle: String get() = str(R.string.edit_weigh_in_title)
+    val editWaistTitle: String get() = str(R.string.edit_waist_title)
+    val editBodyMetricsTitle: String get() = str(R.string.edit_body_metrics_title)
+
+    // Energy, activity sliders & uncertainty
+    fun formulaLine(tdee: Int, def: Int, target: Int): String = str(R.string.formula_line, tdee, def, target)
+    fun workoutsPerWeek(n: Int): String = str(R.string.workouts_per_week, n)
+    fun tdeeIntegratedNote(tdee: Int): String = str(R.string.tdee_integrated_note, tdee)
+    val ifThenInputLabel: String get() = str(R.string.if_then_input_label)
+    val ifThenSaveBtn: String get() = str(R.string.if_then_save_btn)
+    val energyGoalTitle: String get() = str(R.string.energy_goal_title)
+    val budgetPerDayLabel: String get() = str(R.string.budget_per_day_label)
+    val deficitLabel: String get() = str(R.string.deficit_label)
+    val estimatedPaceLabel: String get() = str(R.string.estimated_pace_label)
+    val paceZeroLabel: String get() = str(R.string.pace_zero_label)
+    fun paceApproxLabel(v: String): String = str(R.string.pace_approx_label, v)
+    val maintenanceMark: String get() = str(R.string.maintenance_mark)
+    val safetyFloorAppliedShort: String get() = str(R.string.safety_floor_applied_short)
+    val activityLevelCardTitle: String get() = str(R.string.activity_level_card_title)
+    val dailyActivityLabel: String get() = str(R.string.daily_activity_label)
+    val weeklyWorkoutsLabel: String get() = str(R.string.weekly_workouts_label)
+    fun workoutUnit(n: Int): String = str(R.string.workout_unit, n)
+    fun tdeeEstCompact(tdee: Int): String = str(R.string.tdee_est_compact, tdee)
+    fun activityBudgetFooter(target: Int): String = str(R.string.activity_budget_footer, target)
+    val activityNeutralFooter: String get() = str(R.string.activity_neutral_footer)
+    val goalsSummaryTitle: String get() = str(R.string.goals_summary_title)
+    val goalsSummaryEditLabel: String get() = str(R.string.goals_summary_edit_label)
+    val goalsSummaryOpenCd: String get() = str(R.string.goals_summary_open_cd)
+    val ifThenDropdownEmpty: String get() = str(R.string.if_then_dropdown_empty)
+    val ifThenCustomOption: String get() = str(R.string.if_then_custom_option)
+    val ifThenCustomDialogTitle: String get() = str(R.string.if_then_custom_dialog_title)
+    val ifThenSelectRuleCd: String get() = str(R.string.if_then_select_rule_cd)
+    val technicalSettingsTitle: String get() = str(R.string.technical_settings_title)
+    val technicalSettingsSubtitle: String get() = str(R.string.technical_settings_subtitle)
+    val goalsProfileTitle: String get() = str(R.string.goals_profile_title)
+    val goalsMacrosCardTitle: String get() = str(R.string.goals_macros_card_title)
+    val goalsMacrosCardSubtitle: String get() = str(R.string.goals_macros_card_subtitle)
+    val goalsStepsTargetLabel: String get() = str(R.string.goals_steps_target_label)
+    val ebmUncertaintyCardTitle: String get() = str(R.string.ebm_uncertainty_card_title)
+    val bmrShortLabel: String get() = str(R.string.bmr_short_label)
+    val tdeeEstimateLabel: String get() = str(R.string.tdee_estimate_label)
+    fun uncertaintyRangeLine(lowKcal: Int, highKcal: Int, marginPct: Int): String =
+        str(R.string.uncertainty_range_line, lowKcal, highKcal, marginPct)
     fun dashboardUncertaintySummary(
         tdeeLow: Int,
         tdeeHigh: Int,
         tdeeMarginPct: Int,
         bmrLow: Int,
         bmrHigh: Int
-    ): String = if (lang == AppLanguage.EN) {
-        "TDEE range: $tdeeLow–$tdeeHigh\u00A0kcal/d (±$tdeeMarginPct%) • BMR: $bmrLow–$bmrHigh\u00A0kcal"
-    } else {
-        "Fourchette TDEE : $tdeeLow–$tdeeHigh\u00A0kcal/j (±$tdeeMarginPct\u00A0%) • MB : $bmrLow–$bmrHigh\u00A0kcal"
-    }
-    val sourcesLimitsTitle: String
-        get() = if (lang == AppLanguage.EN) "Sources & limitations" else "Sources & limites"
-    val sourcesReferencesHeading: String
-        get() = if (lang == AppLanguage.EN) "General benchmarks used" else "Repères généraux utilisés"
-    val sourcesReferencesBody: String
-        get() = if (lang == AppLanguage.EN) {
-            "• Baseline BMR uses the Mifflin-St Jeor equation and weight trends use an exponential moving average (EMA) to dampen water-weight noise.\n" +
-                "• Nutrition, protein, fiber, and activity ranges reflect general public guidance from ANSES, WHO, NICE, and ISSN/ACSM.\n" +
-                "• $OFFICIAL_APP_TITLE has not undergone formal clinical validation and is not a certified medical device."
-        } else {
-            "• L'estimation initiale du métabolisme basal (MB) utilise l'équation de Mifflin-St Jeor et la courbe de poids un lissage exponentiel (EMA) pour atténuer les variations hydriques.\n" +
-                "• Les repères en nutrition, protéines, fibres et activité physique s'appuient sur les orientations publiques générales (ANSES, OMS, NICE, ISSN/ACSM).\n" +
-                "• $OFFICIAL_APP_TITLE n'a pas fait l'objet d'une validation clinique formelle et n'est pas un dispositif médical certifié."
-        }
-    val sourcesLimitationsHeading: String
-        get() = if (lang == AppLanguage.EN) "Model limitations" else "Limites du modèle"
-    val sourcesLimitationsBody: String
-        get() = if (lang == AppLanguage.EN) {
-            "• Linear approximation (7,700 kcal/kg): converting weight change to energy balance is a simplified estimate and does not capture individual metabolic adaptation or glycogen/water shifts.\n" +
-                "• Logging & photo estimation bias: manual portions and AI/photo estimates commonly carry a ±15–30% margin of error (oils, sauces, cooking methods).\n" +
-                "• Excluded situations: these calculations do not apply during pregnancy, breastfeeding, under age 18, or with chronic conditions (e.g., type 1 diabetes, kidney or heart disease, endocrine disorders, or active eating disorders). Consult a qualified clinician."
-        } else {
-            "• Approximation linéaire (7 700 kcal/kg) : la conversion entre variation de poids et bilan énergétique reste simplifiée et ne modélise pas l'adaptation métabolique individuelle ni les variations d'eau/glycogène.\n" +
-                "• Biais de déclaration et d'estimation photo : les portions saisies ou estimées par photo/IA comportent fréquemment une marge d'erreur de ±15 à 30 % (huiles, sauces, cuisson).\n" +
-                "• Situations non couvertes : ces calculs ne s'appliquent pas en cas de grossesse, d'allaitement, avant 18 ans ou de pathologies chroniques (ex. diabète de type 1, insuffisance rénale ou cardiaque, troubles endocriniens, TCA actifs). Un avis médical ou diététique reste indispensable."
-        }
-    val tcaDisableDialogTitle: String
-        get() = if (lang == AppLanguage.EN) "Turn off neutral wellness mode?" else "Désactiver le mode bien-être neutre ?"
-    val tcaDisableDialogBody: String
-        get() = if (lang == AppLanguage.EN) {
-            "You recorded an eating disorder history. Turning off neutral mode will display calorie targets, energy deficits, and weight trends again.\n\nYour history flag will stay preserved for your safety, a gentle reminder will remain visible, and you can re-enable neutral mode anytime."
-        } else {
-            "Vous avez signalé un antécédent de TCA. Désactiver le mode bien-être neutre réaffichera les objectifs caloriques, le déficit énergétique et la courbe de poids.\n\nVotre antécédent restera conservé par sécurité, un rappel bienveillant restera affiché, et vous pourrez réactiver le mode neutre à tout moment."
-        }
-    val tcaDisableKeepNeutralBtn: String
-        get() = if (lang == AppLanguage.EN) "Stay in neutral mode" else "Rester en mode neutre"
-    val tcaDisableConfirmBtn: String
-        get() = if (lang == AppLanguage.EN) "Turn off anyway" else "Désactiver quand même"
-    val tcaHistoryPreservedReminder: String
-        get() = if (lang == AppLanguage.EN) {
-            "ED history preserved: neutral wellness mode is currently off. Re-enable it anytime if calorie or scale numbers feel stressful."
-        } else {
-            "Antécédent TCA conservé : le mode bien-être neutre est actuellement désactivé. Réactivez-le à tout moment si les chiffres deviennent pesants."
-        }
-    val carbsLabel: String
-        get() = if (lang == AppLanguage.EN) "Carbs" else "Glucides"
-    val fatLabel: String
-        get() = if (lang == AppLanguage.EN) "Fat" else "Lipides"
-    val atwaterWarningTitle: String
-        get() = if (lang == AppLanguage.EN) "Calorie / macro mismatch (Atwater)" else "Écart calories / macros (Atwater)"
-    fun atwaterWarningBody(atwaterKcal: Int, enteredKcal: Int, deviationPct: Int): String = if (lang == AppLanguage.EN) {
-        "4×P + 4×C + 9×F gives $atwaterKcal kcal vs $enteredKcal kcal ($deviationPct% difference)."
-    } else {
-        "4×P + 4×G + 9×L donne $atwaterKcal kcal contre $enteredKcal kcal ($deviationPct % d'écart)."
-    }
-    fun atwaterRecalculateBtn(atwaterKcal: Int): String = if (lang == AppLanguage.EN) {
-        "Recalculate ($atwaterKcal kcal)"
-    } else {
-        "Recalculer ($atwaterKcal kcal)"
-    }
-    val zeroKcalRequiredHint: String
-        get() = if (lang == AppLanguage.EN) {
-            "Enter a positive energy value (> 0 kcal) before saving."
-        } else {
-            "Saisissez une valeur énergétique positive (> 0 kcal) avant d'enregistrer."
-        }
-    fun rapidLossAlertTitle(weeklyLossPct: Double): String = if (lang == AppLanguage.EN) {
-        "Rapid weight loss detected (${LocaleFormatters.format1(weeklyLossPct, lang)}% / wk)"
-    } else {
-        "Perte rapide détectée (${LocaleFormatters.formatFr1(weeklyLossPct)} % / sem.)"
-    }
-    fun rapidLossAlertMessage(thresholdPct: Double): String = if (lang == AppLanguage.EN) {
-        "A pace above ${LocaleFormatters.format1(thresholdPct, lang)}%/week increases fatigue and lean-mass loss risk."
-    } else {
-        "Un rythme > ${LocaleFormatters.formatFr1(thresholdPct)} %/sem augmente le risque de fatigue et fonte musculaire."
-    }
-    val rapidLossAlertRecommendation: String
-        get() = if (lang == AppLanguage.EN) {
-            "Ease the deficit slightly (+150–250 kcal/day) and keep protein steady."
-        } else {
-            "Réduisez légèrement le déficit (+150–250 kcal/j) et gardez vos protéines."
-        }
-    val barcodeScanCd: String
-        get() = if (lang == AppLanguage.EN) "Scan or enter a barcode" else "Scanner ou saisir un code-barres"
-    val barcodeDialogTitle: String
-        get() = if (lang == AppLanguage.EN) "Barcode lookup" else "Recherche par code-barres"
-    val barcodeDialogHint: String
-        get() = if (lang == AppLanguage.EN) {
-            "Instant lookup in local Room cache, then Open Food Facts."
-        } else {
-            "Recherche instantanée dans le cache local Room puis sur Open Food Facts."
-        }
-    val barcodeInputLabel: String
-        get() = if (lang == AppLanguage.EN) "EAN-8 / EAN-13 barcode" else "Code-barres EAN-8 / EAN-13"
-    val barcodeInvalidHint: String
-        get() = if (lang == AppLanguage.EN) {
-            "Enter a valid EAN-8 (8 digits) or EAN-13 (13 digits) barcode."
-        } else {
-            "Saisissez un code EAN-8 (8 chiffres) ou EAN-13 (13 chiffres) valide."
-        }
-    val barcodeChecksumError: String
-        get() = if (lang == AppLanguage.EN) {
-            "Invalid EAN check digit — please check for a typo."
-        } else {
-            "Clé de contrôle EAN invalide — vérifiez une éventuelle faute de frappe."
-        }
-    val barcodeNoCameraFallbackHint: String
-        get() = if (lang == AppLanguage.EN) {
-            "Type the EAN-8 or EAN-13 code below, or pick a product already cached in Room."
-        } else {
-            "Saisissez directement le code EAN-8 / EAN-13 ci-dessous ou choisissez un produit déjà en cache Room."
-        }
-    val barcodeRecentCacheHeading: String
-        get() = if (lang == AppLanguage.EN) "Recent local cache (offline)" else "Cache local récent (hors-ligne)"
-    val barcodeFoundInRoomBadge: String
-        get() = if (lang == AppLanguage.EN) "Found in Room (offline OK)" else "Trouvé dans Room (hors-ligne OK)"
-    val barcodeOfflineTitle: String
-        get() = if (lang == AppLanguage.EN) "Not in local cache & offline" else "Absent du cache local et hors-ligne"
-    fun barcodeOfflineBody(code: String): String = if (lang == AppLanguage.EN) {
-        "Barcode $code is not cached locally yet and the network is unreachable. Estimate with AI (or save an offline draft) or use manual entry."
-    } else {
-        "Le code $code n'est pas encore en cache local et le réseau est indisponible. Vous pouvez estimer avec l'IA ou utiliser la saisie manuelle."
-    }
-    val barcodeUnknownTitle: String
-        get() = if (lang == AppLanguage.EN) "Unknown on Open Food Facts" else "Inconnu sur Open Food Facts"
-    fun barcodeUnknownBody(code: String): String = if (lang == AppLanguage.EN) {
-        "Barcode $code is valid but not listed on Open Food Facts. Create a local entry to save it in Room for instant offline reuse."
-    } else {
-        "Le code $code est valide mais absent d'Open Food Facts. Créez une fiche locale pour l'enregistrer dans Room et le retrouver hors-ligne."
-    }
-    val createLocalFoodBtn: String
-        get() = if (lang == AppLanguage.EN) "Create local entry" else "Créer une fiche locale"
-    val createLocalFoodDialogTitle: String
-        get() = if (lang == AppLanguage.EN) "Create local food entry" else "Nouvelle fiche locale"
-    val localFoodSavedBadge: String
-        get() = if (lang == AppLanguage.EN) "Local entry" else "Fiche locale"
-    val brandOptionalLabel: String
-        get() = if (lang == AppLanguage.EN) "Brand (optional)" else "Marque (optionnel)"
-    val kcalPer100gLabel: String
-        get() = "kcal / 100 g"
-    val servingGramsOptionalLabel: String
-        get() = if (lang == AppLanguage.EN) "Typical serving (g)" else "Portion habituelle (g)"
-    val barcodeCameraScanBtn: String
-        get() = if (lang == AppLanguage.EN) "Scan with camera app" else "Scanner avec la caméra"
-    val barcodeLookupBtn: String
-        get() = if (lang == AppLanguage.EN) "Look up" else "Rechercher"
-    val localCiqualBadge: String
-        get() = "Ciqual · ANSES"
-    val localCacheBadge: String
-        get() = if (lang == AppLanguage.EN) "Local cache" else "Cache local"
-    val offlineLocalFallbackNotice: String
-        get() = if (lang == AppLanguage.EN) {
-            "Offline mode: showing local Ciqual & cached Room results."
-        } else {
-            "Mode hors-ligne : affichage des résultats locaux (Ciqual + cache Room)."
-        }
-    val notFoundAiFallbackTitle: String
-        get() = if (lang == AppLanguage.EN) {
-            "Homemade meal or product not found?"
-        } else {
-            "Plat maison ou produit introuvable ?"
-        }
-    val notFoundAiFallbackBody: String
-        get() = if (lang == AppLanguage.EN) {
-            "Estimate macros in natural language with the AI coach, then review before saving."
-        } else {
-            "Estimez les macros en langage naturel avec l'IA, puis vérifiez avant d'enregistrer."
-        }
-    val estimateWithAiBtn: String
-        get() = if (lang == AppLanguage.EN) "Estimate with AI" else "Estimer avec l'IA"
+    ): String = str(R.string.dashboard_uncertainty_summary, tdeeLow, tdeeHigh, tdeeMarginPct, bmrLow, bmrHigh)
+    val carbsLabel: String get() = str(R.string.carbs_label)
+    val fatLabel: String get() = str(R.string.fat_label)
+    val atwaterWarningTitle: String get() = str(R.string.atwater_warning_title)
+    fun atwaterWarningBody(atwaterKcal: Int, enteredKcal: Int, deviationPct: Int): String =
+        str(R.string.atwater_warning_body, atwaterKcal, enteredKcal, deviationPct)
+    fun atwaterRecalculateBtn(atwaterKcal: Int): String =
+        str(R.string.atwater_recalculate_btn, atwaterKcal)
+    val zeroKcalRequiredHint: String get() = str(R.string.zero_kcal_required_hint)
+    fun rapidLossAlertTitle(weeklyLossPct: Double): String =
+        str(R.string.rapid_loss_alert_title, LocaleFormatters.format1(weeklyLossPct, lang))
+    fun rapidLossAlertMessage(thresholdPct: Double): String =
+        str(R.string.rapid_loss_alert_message, LocaleFormatters.format1(thresholdPct, lang))
+    val rapidLossAlertRecommendation: String get() = str(R.string.rapid_loss_alert_recommendation)
+
+    // Charts
+    val weightChartEmpty: String get() = str(R.string.weight_chart_empty)
+    val weightChartLegendRaw: String get() = str(R.string.weight_chart_legend_raw)
+    val weightChartLegendEma: String get() = str(R.string.weight_chart_legend_ema)
+    val weightChartLegend7dAvg: String get() = str(R.string.weight_chart_legend_7d_avg)
+    val weightChartSmoothingNote: String get() = str(R.string.weight_chart_smoothing_note)
+    val chartEmaPending: String get() = str(R.string.chart_ema_pending)
+    fun chartEmaBaseline(kgFormatted: String): String = str(R.string.chart_ema_baseline, kgFormatted)
+    val chartWeighinsZero: String get() = str(R.string.chart_weighins_zero)
+    val chartWeighinsOne: String get() = str(R.string.chart_weighins_one)
+    fun chartPreviewOneCd(kgFormatted: String): String = str(R.string.chart_preview_one_cd, kgFormatted)
+    val chartPreviewZeroCd: String get() = str(R.string.chart_preview_zero_cd)
+    fun chartAwaitingSecond(kgFormatted: String): String = str(R.string.chart_awaiting_second, kgFormatted)
+    fun chartWeightCd(emaKg: String, rawKg: String, count: Int): String =
+        str(R.string.chart_weight_cd, emaKg, rawKg, count)
+    val chartCalorieEmpty: String get() = str(R.string.chart_calorie_empty)
+    val chartCalorieOnTarget: String get() = str(R.string.chart_calorie_on_target)
+    fun chartCalorieTarget(kcal: Int): String = str(R.string.chart_calorie_target, kcal)
+    fun chartCalorieCd(days: Int, avgKcal: Int, targetKcal: Int): String =
+        str(R.string.chart_calorie_cd, days, avgKcal, targetKcal)
+
+    // AI Coach
+    val coachTitle: String get() = str(R.string.coach_title)
+    val coachNeutralWelcome: String get() = str(R.string.coach_neutral_welcome, OFFICIAL_APP_TITLE)
+    fun coachStandardWelcome(remKcal: Int, remProt: Int): String =
+        str(R.string.coach_standard_welcome, OFFICIAL_APP_TITLE, remKcal, remProt)
+    val coachNeutralPrompts: List<String>
+        get() = listOf(
+            str(R.string.coach_neutral_prompt_1),
+            str(R.string.coach_neutral_prompt_2),
+            str(R.string.coach_neutral_prompt_3),
+            str(R.string.coach_neutral_prompt_4)
+        )
+    fun coachStandardPrompts(remProt: Int, remKcal: Int): List<String> = listOf(
+        str(R.string.coach_standard_prompt_1, remProt, remKcal),
+        str(R.string.coach_standard_prompt_2),
+        str(R.string.coach_standard_prompt_3),
+        str(R.string.coach_standard_prompt_4)
+    )
+    val coachThinking: String get() = str(R.string.coach_thinking)
+    val coachPlaceholder: String get() = str(R.string.coach_placeholder)
+    val coachSendCd: String get() = str(R.string.coach_send_cd)
+    val coachAddToDraftBtn: String get() = str(R.string.coach_add_to_draft_btn)
+    fun coachModeByokActive(provider: String, model: String): String =
+        str(R.string.coach_mode_byok_active, provider, model)
+    val coachModeLocalDefault: String get() = str(R.string.coach_mode_local_default)
+    val coachConfigureByokCd: String get() = str(R.string.coach_configure_byok_cd)
+
+    // Settings / Profile & Data
+    fun settingsProfileSubNeutral(name: String, age: Int): String =
+        str(R.string.settings_profile_sub_neutral, name, age)
+    fun settingsProfileSubStandard(name: String, age: Int, cm: Int, bmi: String): String =
+        str(R.string.settings_profile_sub_standard, name, age, cm, bmi)
+    val languageCardTitle: String get() = str(R.string.language_card_title)
+    val languageCardSubtitle: String get() = str(R.string.language_card_subtitle, OFFICIAL_APP_TITLE)
+    val wellnessPersonalizationTitle: String get() = str(R.string.wellness_personalization_title)
+    val tcaSwitchTitle: String get() = str(R.string.tca_switch_title)
+    val tcaSwitchSubtitle: String get() = str(R.string.tca_switch_subtitle)
+    val menstrualSwitchTitle: String get() = str(R.string.menstrual_switch_title)
+    val menstrualSwitchSubtitle: String get() = str(R.string.menstrual_switch_subtitle)
+    val appearanceCardTitle: String get() = str(R.string.appearance_card_title)
+    val dataExportCardTitle: String get() = str(R.string.data_export_card_title)
+    fun dataSummaryLine(m: Int, w: Int, d: Int): String = str(R.string.data_summary_line, m, w, d)
+    val importJsonSafBtn: String get() = str(R.string.import_json_saf_btn)
+    val restoreBackupTitle: String get() = str(R.string.restore_backup_title)
+    fun restoreBackupSummary(meals: Int, weights: Int, logs: Int): String =
+        str(R.string.restore_backup_summary, meals, weights, logs)
+    val restoreBackupHint: String get() = str(R.string.restore_backup_hint)
+    val restoreMergeBtn: String get() = str(R.string.restore_merge_btn)
+    val restoreReplaceBtn: String get() = str(R.string.restore_replace_btn)
+    val deleteAllDataBtn: String get() = str(R.string.delete_all_data_btn)
+    val medicalNoticeTitle: String get() = str(R.string.medical_notice_title, OFFICIAL_APP_TITLE)
+    val medicalNoticeBody: String get() = str(R.string.medical_notice_body, OFFICIAL_APP_TITLE)
+    val sourcesLimitsTitle: String get() = str(R.string.sources_limits_title)
+    val sourcesReferencesHeading: String get() = str(R.string.sources_references_heading)
+    val sourcesReferencesBody: String get() = str(R.string.sources_references_body, OFFICIAL_APP_TITLE)
+    val sourcesLimitationsHeading: String get() = str(R.string.sources_limitations_heading)
+    val sourcesLimitationsBody: String get() = str(R.string.sources_limitations_body)
+    val tcaDisableDialogTitle: String get() = str(R.string.tca_disable_dialog_title)
+    val tcaDisableDialogBody: String get() = str(R.string.tca_disable_dialog_body)
+    val tcaDisableKeepNeutralBtn: String get() = str(R.string.tca_disable_keep_neutral_btn)
+    val tcaDisableConfirmBtn: String get() = str(R.string.tca_disable_confirm_btn)
+    val tcaHistoryPreservedReminder: String get() = str(R.string.tca_history_preserved_reminder)
+    fun exportReadyTitle(f: String): String = str(R.string.export_ready_title, f)
+    val exportCacheNote: String get() = str(R.string.export_cache_note)
+    fun exportShareSubject(f: String): String = str(R.string.export_share_subject, OFFICIAL_APP_TITLE, f)
+    val exportShareChooser: String get() = str(R.string.export_share_chooser)
+    val deleteStep1Title: String get() = str(R.string.delete_step1_title)
+    val deleteStep1Body: String get() = str(R.string.delete_step1_body)
+    val deleteStep1ExportFirstBtn: String get() = str(R.string.delete_step1_export_first_btn)
+    val deleteStep1ContinueBtn: String get() = str(R.string.delete_step1_continue_btn)
+    val deleteStep2Title: String get() = str(R.string.delete_step2_title)
+    val deleteStep2Body: String get() = str(R.string.delete_step2_body)
+    val deleteConfirmKeyword: String get() = str(R.string.delete_confirm_keyword)
+    val deleteStep2InputLabel: String get() = str(R.string.delete_step2_input_label)
+    val deleteStep2ConfirmBtn: String get() = str(R.string.delete_step2_confirm_btn)
+
+    // BYOK Settings Card
+    val byokCardTitle: String get() = str(R.string.byok_card_title)
+    val byokCardSubtitle: String get() = str(R.string.byok_card_subtitle)
+    val byokDescDisabled: String get() = str(R.string.byok_desc_disabled)
+    val byokDescEnabled: String get() = str(R.string.byok_desc_enabled)
+    val byokProviderLabel: String get() = str(R.string.byok_provider_label)
+    val byokEndpointLabel: String get() = str(R.string.byok_endpoint_label)
+    val byokEndpointLoopbackHint: String get() = str(R.string.byok_endpoint_loopback_hint)
+    val byokEndpointCloudHint: String get() = str(R.string.byok_endpoint_cloud_hint)
+    val byokModelLabel: String get() = str(R.string.byok_model_label)
+    val byokApiKeyRequiredLabel: String get() = str(R.string.byok_apikey_required_label)
+    val byokApiKeyOptionalLabel: String get() = str(R.string.byok_apikey_optional_label)
+    val byokToggleVisibilityCd: String get() = str(R.string.byok_toggle_visibility_cd)
+    val byokTestingBtn: String get() = str(R.string.byok_testing_btn)
+    val byokTestConnectionBtn: String get() = str(R.string.byok_test_connection_btn)
+    val byokClearKeyCd: String get() = str(R.string.byok_clear_key_cd)
+
+    // Notifications Settings & In-App Banners
+    val notifCardTitle: String get() = str(R.string.notif_card_title)
+    fun notifCardSubtitle(start: String, end: String): String = str(R.string.notif_card_subtitle, start, end)
+    val notifPermissionOff: String get() = str(R.string.notif_permission_off)
+    val notifAllowBtn: String get() = str(R.string.notif_allow_btn)
+    val notifAndroidSettingsBtn: String get() = str(R.string.notif_android_settings_btn)
+    val notifSyncDraftsTitle: String get() = str(R.string.notif_sync_drafts_title)
+    val notifSyncDraftsSubtitle: String get() = str(R.string.notif_sync_drafts_subtitle)
+    val notifIfThenTitle: String get() = str(R.string.notif_ifthen_title)
+    val notifIfThenSubtitle: String get() = str(R.string.notif_ifthen_subtitle)
+    val notifCheckinTitle: String get() = str(R.string.notif_checkin_title)
+    val notifCheckinSubtitle: String get() = str(R.string.notif_checkin_subtitle)
+    val notifAdaptiveTitle: String get() = str(R.string.notif_adaptive_title)
+    val notifAdaptiveNeutralSubtitle: String get() = str(R.string.notif_adaptive_neutral_subtitle)
+    val notifAdaptiveSubtitle: String get() = str(R.string.notif_adaptive_subtitle)
+    val notifHydrationTitle: String get() = str(R.string.notif_hydration_title)
+    val notifHydrationSubtitle: String get() = str(R.string.notif_hydration_subtitle)
+    val notifWeeklyTitle: String get() = str(R.string.notif_weekly_title)
+    val notifWeeklySubtitle: String get() = str(R.string.notif_weekly_subtitle)
+    val notifBannerOpenHc: String get() = str(R.string.notif_banner_open_hc)
+    val notifBannerReviewBudget: String get() = str(R.string.notif_banner_review_budget)
+    val notifBannerLater: String get() = str(R.string.notif_banner_later)
+    val notifBannerExportCopy: String get() = str(R.string.notif_banner_export_copy)
+
+    // Onboarding
+    fun onboardingStepLabel(step: Int): String = str(R.string.onboarding_step_label, step)
+    val onboardingHeadline: String get() = str(R.string.onboarding_headline)
+    val onboardingSubtitle: String get() = str(R.string.onboarding_subtitle)
+    val onboardingMedicalTitle: String get() = str(R.string.onboarding_medical_title)
+    val onboardingMedicalBody: String get() = str(R.string.onboarding_medical_body)
+    val onboardingNameLabel: String get() = str(R.string.onboarding_name_label)
+    val onboardingDisclaimerCheck: String get() = str(R.string.onboarding_disclaimer_check)
+    val onboardingBioSexPrompt: String get() = str(R.string.onboarding_bio_sex_prompt)
+    val onboardingAgeLabel: String get() = str(R.string.onboarding_age_label)
+    val onboardingHeightLabel: String get() = str(R.string.onboarding_height_label)
+    val onboardingWeightLabel: String get() = str(R.string.onboarding_weight_label)
+    val onboardingWaistLabel: String get() = str(R.string.onboarding_waist_label)
+    val onboardingErrAgeMissing: String get() = str(R.string.onboarding_err_age_missing)
+    val onboardingErrAdultOnly: String get() = str(R.string.onboarding_err_adult_only)
+    val onboardingErrAgeRange: String get() = str(R.string.onboarding_err_age_range)
+    val onboardingErrHeightRange: String get() = str(R.string.onboarding_err_height_range)
+    val onboardingErrWeightRange: String get() = str(R.string.onboarding_err_weight_range)
+    val onboardingDietTitle: String get() = str(R.string.onboarding_diet_title)
+    val onboardingIfThenTitle: String get() = str(R.string.onboarding_if_then_title)
+    val onboardingIfThenCustomLabel: String get() = str(R.string.onboarding_if_then_custom_label)
+    val onboardingContinueBtn: String get() = str(R.string.onboarding_continue_btn)
+    val onboardingStartBtn: String get() = str(R.string.onboarding_start_btn)
+    val onboardingNeutralPlanSummary: String get() = str(R.string.onboarding_neutral_plan_summary)
+    val onboardingSkipBtn: String get() = str(R.string.onboarding_skip_btn)
+    val onboardingStep2ShortTitle: String get() = str(R.string.onboarding_step2_short_title)
+    val onboardingStep2Subtitle: String get() = str(R.string.onboarding_step2_subtitle)
+    val onboardingStep3ShortTitle: String get() = str(R.string.onboarding_step3_short_title)
+    val onboardingStep3Subtitle: String get() = str(R.string.onboarding_step3_subtitle)
+    val onboardingStep4ShortTitle: String get() = str(R.string.onboarding_step4_short_title)
+    val onboardingStep4Subtitle: String get() = str(R.string.onboarding_step4_subtitle)
+    val onboardingStep5ShortTitle: String get() = str(R.string.onboarding_step5_short_title)
+    val onboardingStep5Subtitle: String get() = str(R.string.onboarding_step5_subtitle)
+    val onboardingHcConnectedTitle: String get() = str(R.string.onboarding_hc_connected_title)
+    val onboardingHcConnectedBody: String get() = str(R.string.onboarding_hc_connected_body)
+    val onboardingHcLaterHint: String get() = str(R.string.onboarding_hc_later_hint)
+    val onboardingReadyTitle: String get() = str(R.string.onboarding_ready_title)
+    val onboardingLaterBtn: String get() = str(R.string.onboarding_later_btn)
+    val onboardingPillar1: String get() = str(R.string.onboarding_pillar_1)
+    val onboardingPillar2: String get() = str(R.string.onboarding_pillar_2)
+    val onboardingPillar3: String get() = str(R.string.onboarding_pillar_3)
+    val onboardingStep3NeutralShortcutTitle: String get() = str(R.string.onboarding_step3_neutral_title)
+    val onboardingStep3NeutralShortcutSubtitle: String get() = str(R.string.onboarding_step3_neutral_subtitle)
+
+    // ViewModel status & error feedback
+    val vmInitialWeighIn: String get() = str(R.string.vm_initial_weigh_in)
+    val vmOnboardingDone: String get() = str(R.string.vm_onboarding_done)
+    fun vmMealSaved(name: String): String = str(R.string.vm_meal_saved, name)
+    fun vmSharedRecipePrompt(text: String): String = str(R.string.vm_shared_recipe_prompt, text)
+    val vmMealPhotoFallback: String get() = str(R.string.vm_meal_photo_fallback)
+    val vmOfflineDraftSaved: String get() = str(R.string.vm_offline_draft_saved)
+    val vmCoachDraftCopied: String get() = str(R.string.vm_coach_draft_copied)
+    fun vmWeighInSaved(kgFormatted: String): String = str(R.string.vm_weigh_in_saved, kgFormatted)
+    fun vmWeighInUpdated(kgFormatted: String): String = str(R.string.vm_weigh_in_updated, kgFormatted)
+    val vmWeighInDeleted: String get() = str(R.string.vm_weigh_in_deleted)
+    fun vmWaistSaved(cmFormatted: String): String = str(R.string.vm_waist_saved, cmFormatted)
+    fun vmWaistUpdated(cmFormatted: String): String = str(R.string.vm_waist_updated, cmFormatted)
+    val vmWaistDeleted: String get() = str(R.string.vm_waist_deleted)
+    val vmHcUnavailableAosp: String get() = str(R.string.vm_hc_unavailable_aosp)
+    val vmHcUpdateRequired: String get() = str(R.string.vm_hc_update_required)
+    val vmHcNoPermissionDetail: String get() = str(R.string.vm_hc_no_permission_detail)
+    val vmHcNoPermissionBanner: String get() = str(R.string.vm_hc_no_permission_banner)
+    val vmHcPausedBanner: String get() = str(R.string.vm_hc_paused_banner)
+    fun vmHcBackfillSuccess(days: Int, activeDays: Int, weights: Int): String =
+        str(R.string.vm_hc_backfill_success, days, activeDays, weights)
+    fun vmHcBackfillEmpty(days: Int): String = str(R.string.vm_hc_backfill_empty, days)
+    val vmByokKeyCleared: String get() = str(R.string.vm_byok_key_cleared)
+    val vmMealDescribeOrPhoto: String get() = str(R.string.vm_meal_describe_or_photo)
+    val vmByokDisabledError: String get() = str(R.string.vm_byok_disabled_error)
+    val vmByokNotConfigured: String get() = str(R.string.vm_byok_not_configured)
+    val vmAiTimeout: String get() = str(R.string.vm_ai_timeout)
+    val vmAiMealFailed: String get() = str(R.string.vm_ai_meal_failed)
+    fun vmLocalFoodSaved(name: String): String = str(R.string.vm_local_food_saved, name)
+    val vmNetworkUnreachable: String get() = str(R.string.vm_network_unreachable)
+    val vmSearchMinChars: String get() = str(R.string.vm_search_min_chars)
+    val vmOnlineSearchUnavailable: String get() = str(R.string.vm_online_search_unavailable)
+    fun vmExportFailed(detail: String?): String =
+        str(R.string.vm_export_failed, detail ?: str(R.string.vm_local_error))
+    fun vmSafExportSaved(label: String, kb: String): String = str(R.string.vm_saf_export_saved, label, kb)
+    fun vmSafSaveFailed(detail: String?): String =
+        str(R.string.vm_saf_save_failed, detail ?: str(R.string.vm_local_error))
+    fun vmSafInvalidJson(detail: String?): String =
+        str(R.string.vm_saf_invalid_json, detail ?: str(R.string.vm_unrecognized_format))
+    fun vmImportSuccess(count: Int): String = str(R.string.vm_import_success, count)
+    fun vmImportFailed(detail: String?): String =
+        str(R.string.vm_import_failed, detail ?: str(R.string.vm_local_error))
+    val vmDataErased: String get() = str(R.string.vm_data_erased)
+    val vmTcaEnabledBanner: String get() = str(R.string.vm_tca_enabled_banner)
+    val vmTcaDisabledBanner: String get() = str(R.string.vm_tca_disabled_banner)
+    val vmPrefsSaved: String get() = str(R.string.vm_prefs_saved)
+    val vmHcBackfillDone: String get() = str(R.string.vm_hc_backfill_done)
+    val vmNotifOffBanner: String get() = str(R.string.vm_notif_off_banner)
 }
 
-val FrenchStrings = AppStrings(
-    lang = AppLanguage.FR,
-    tabHome = "Accueil",
-    tabMeals = "Repas",
-    tabTracking = "Suivi",
-    tabCoach = "Coach IA",
-    today = "Aujourd'hui",
-    save = "Enregistrer",
-    cancel = "Annuler",
-    add = "Ajouter",
-    delete = "Supprimer",
-    retry = "Réessayer",
-    back = "Retour",
-    close = "Fermer",
-    share = "Partager",
-    understood = "Compris",
-    settingsCd = "Paramètres",
-    prevDayCd = "Jour précédent",
-    nextDayCd = "Jour suivant",
-    pickDateCd = "Choisir une date",
-    clearCd = "Effacer",
-    protShort = "prot.",
-    carbsShort = "gluc.",
-    fatShort = "lip.",
-    fiberShort = "fib.",
-    greetingPrefix = "Bonjour",
-    neutralWellnessBadge = "Mode neutre",
-    wellnessTodayTitle = "Repères du jour",
-    mealsLoggedCount = { n -> "$n repas noté(s) aujourd'hui" },
-    dailyKcalGoal = "Budget énergétique du jour",
-    kcalRemaining = "kcal restantes",
-    kcalOverToday = "kcal au-delà du repère",
-    proteinLabel = "Protéines",
-    fiberLabel = "Fibres",
-    hydrationLabel = "Hydratation",
-    stepsLabel = "Pas",
-    activeLabel = "Actives",
-    checklistTitle = "Checklist du jour",
-    checklistAuto = "Auto",
-    checklistManual = "Manuel",
-    checklistCompletedCd = "Fait",
-    checklistPendingCd = "À faire",
-    pinnedRuleTitle = "Règle SI-ALORS active",
-    trendsTitle = "Tendances",
-    deltaEmaLabel = "Évolution EMA",
-    day1Label = "Jour 1",
-    energyLabel = "Énergie moy.",
-    adherenceLabel = "Régularité",
-    plateauBanner = "Stabilité EMA observée : priorisez les pas quotidiens (NEAT), le sommeil et les portions denses avant d'ajuster le budget.",
-    hcChecking = "Vérification Health Connect...",
-    hcUnavailable = "Health Connect indisponible",
-    hcSyncing = "Synchronisation Samsung Health...",
-    hcPaused = "Samsung Health en pause",
-    hcConnectCta = "Connecter Samsung Health",
-    hcRefreshCd = "Synchroniser Samsung Health",
-    hcInstallPlayStore = "Installer Health Connect",
-    hcConnectDescription = "Synchronisez automatiquement vos pas, calories actives, séances et pesées depuis Samsung Health.",
-    hcAlreadyGrantedPaused = "Autorisations accordées. Réactivez la synchronisation quand vous le souhaitez.",
-    hcReactivateBtn = "Réactiver la synchro",
-    hcConnectedPrefix = "Connecté",
-    hcSyncedAt = { t -> "synchro $t" },
-    hcNoDataToday = "Aucune donnée reçue pour aujourd'hui pour le moment.",
-    hcHistoricalNotice = "Aucun historique antérieur partagé par Samsung Health pour le moment. Vous pouvez lancer un import manuel sur 7 ou 30 j ci-dessous.",
-    hcRefreshingBtn = "Synchro...",
-    hcRefreshBtn = "Actualiser",
-    hcOpenSettingsCd = "Ouvrir Health Connect",
-    hcPauseCd = "Mettre en pause Health Connect",
-    hcImport7d = "Importer 7 j",
-    hcImport30d = "Importer 30 j",
-    geminiTitle = "Estimation rapide IA (BYOK)",
-    geminiInputLabel = "Décrivez votre repas ou ajoutez une photo",
-    geminiPhotoBtn = "Photo",
-    geminiChangePhotoBtn = "Changer",
-    geminiCameraBtn = "Caméra",
-    geminiGalleryBtn = "Galerie",
-    geminiRemovePhotoCd = "Retirer la photo",
-    geminiCameraUnavailable = "Aucun appareil photo n'est disponible sur cet appareil.",
-    geminiEstimateBtn = "Estimer",
-    geminiAnalyzingBtn = "Analyse en cours...",
-    geminiSaveDraftBtn = "Brouillon",
-    offlineDraftsTitle = "Brouillons hors-ligne en attente",
-    offlineDraftRetryBtn = "Analyser",
-    pendingLabel = "En attente",
-    loggedMealsTitle = { n -> "Repas du jour ($n)" },
-    duplicateMealCd = "Dupliquer ce repas",
-    deleteMealCd = "Supprimer ce repas",
-    searchFoodTitle = "Recherche Open Food Facts",
-    searchPlaceholder = "Ex : skyr, avoine, yaourt nature...",
-    searchBtn = "Chercher",
-    offSearching = "Recherche en ligne...",
-    offIdleHint = "Tapez 2 caractères pour l'autocomplétion ou lancez une recherche.",
-    offNoResults = { q -> "Aucun produit trouvé pour « $q »." },
-    offResultsHint = { n -> "$n produit(s) — valeurs pour 100 g." },
-    offFallbackGeminiBtn = "Estimer via IA (BYOK)",
-    offSaveOfflineDraftBtn = "Sauver en brouillon",
-    manualEntryBtn = "Saisie manuelle",
-    manualEntryTitle = { mt -> "Saisie manuelle ($mt)" },
-    mealNameLabel = "Nom du repas ou aliment",
-    mealReviewTitle = "Vérifier l'estimation IA",
-    confidencePrefix = "Confiance",
-    portionMode100g = "100 g",
-    portionModeServing = "Portion",
-    portionModeExact = "Grammes exacts",
-    portionGramsLabel = "Quantité (g)",
-    portionReferencePrefix = "Base 100 g",
-    trackingTitle = "Suivi",
-    weighInCardTitle = "Pesée & tour de taille",
-    weightKgLabel = "Poids (kg)",
-    waistCmOptionalLabel = "Tour de taille (cm)",
-    hydrationContextPrompt = "Contexte hydrique (optionnel) :",
-    tagNone = "Aucun",
-    tagSaltyMeal = "Repas salé",
-    tagIntenseWorkout = "Sport intense",
-    tagShortSleep = "Nuit courte",
-    tagMenstrualCycle = "Cycle menstruel",
-    saveWeighInBtn = "Enregistrer la pesée",
-    recentWeighInsTitle = "Dernières pesées",
-    deleteWeighInCd = "Supprimer cette pesée",
-    neutralTrackingNotice = "Mode bien-être neutre actif : la balance et le tour de taille sont masqués. Suivez votre sommeil, votre mouvement et votre ressenti.",
-    sleepTitle = "Sommeil de la nuit",
-    addWaterCd = "Ajouter 250 ml",
-    removeWaterCd = "Retirer 250 ml",
-    activityJournalTitle = "Journal d'activité du jour",
-    dailyStepsLabel = "Pas du jour",
-    cardioMinLabel = "Cardio (min)",
-    activeKcalDetectedNote = { kcal -> "Health Connect : $kcal kcal actives détectées aujourd'hui." },
-    activityMergeRuleNote = "Priorité anti-doublon : si Health Connect fournit vos pas/kcal actives du jour, ils priment ; toute saisie manuelle bascule le jour en source Manuel.",
-    strengthTrainingTitle = "Renforcement musculaire",
-    strengthTrainingSubtitle = "Séance effectuée aujourd'hui",
-    wellbeingTitle = "Ressenti (humeur, faim, stress)",
-    wellbeingEmptyHint = "Optionnel — touchez pour noter de 1 à 5",
-    moodLabel = "Humeur",
-    hungerLabel = "Faim",
-    stressLabel = "Stress",
-    collapseWellbeingCd = "Replier le ressenti",
-    expandWellbeingCd = "Déplier le ressenti",
-    formulaLine = { tdee, def, target -> "TDEE $tdee − $def = $target" },
-    workoutsPerWeek = { n -> "$n séance(s)/sem" },
-    tdeeIntegratedNote = { tdee -> "TDEE estimé : $tdee kcal/j (intégrant votre activité hebdomadaire)." },
-    ifThenInputLabel = "SI [déclencheur], ALORS [action simple]",
-    ifThenSaveBtn = "Enregistrer la règle",
-    energyGoalTitle = "Objectif énergétique",
-    budgetPerDayLabel = "Budget / j",
-    deficitLabel = "Déficit",
-    estimatedPaceLabel = "Rythme est.",
-    paceZeroLabel = "0\u00A0kg/sem",
-    paceApproxLabel = { v -> "~ -$v\u00A0kg/sem" },
-    maintenanceMark = "Maintien (0)",
-    safetyFloorAppliedShort = "Plancher de sécurité actif",
-    activityLevelCardTitle = "Niveau d'activité physique",
-    dailyActivityLabel = "Activité quotidienne (NEAT)",
-    weeklyWorkoutsLabel = "Séances de sport / semaine",
-    workoutUnit = { n -> "$n / sem" },
-    tdeeEstCompact = { tdee -> "$tdee\u00A0kcal/j" },
-    activityBudgetFooter = { target -> "Budget calculé avec votre déficit : $target\u00A0kcal/j." },
-    weightChartEmpty = "Enregistrez votre première pesée dans Suivi pour afficher la courbe EMA.",
-    weightChartLegendRaw = "Pesées",
-    weightChartLegendEma = "Tendance EMA",
-    weightChartSmoothingNote = "La courbe EMA lisse les pics hydriques ponctuels (±0,5 à 1,5 kg : sel, sport, sommeil, cycle) sans réagir à une pesée isolée.",
-    coachTitle = "Coach IA",
-    coachNeutralWelcome = "Bonjour ! Je suis votre **Coach IA** $OFFICIAL_APP_TITLE (mode bien-être neutre).\n" +
-        "• Mes repères portent sur votre **satiété**, vos **protéines/fibres**, votre **sommeil** et votre **mouvement**.\n" +
-        "• Aucun objectif calorique ni poids ne sera mentionné.",
-    coachStandardWelcome = { remKcal, remProt ->
-        "Bonjour ! Je suis votre **Coach IA** $OFFICIAL_APP_TITLE, relié à votre journée.\n" +
-            "• Il vous reste environ **$remKcal kcal** et **$remProt g de protéines** aujourd'hui.\n" +
-            "• Demandez une idée de repas (ajoutable en 1 tap dans Repas), une règle SI-ALORS ou une lecture sereine de votre tendance."
-    },
-    coachNeutralPrompts = listOf(
-        "Proposer un dîner rassasiant riche en protéines",
-        "Gérer une envie du soir sans culpabilité",
-        "Améliorer mon sommeil et mon niveau de stress",
-        "Idée de mouvement doux aujourd'hui"
-    ),
-    coachStandardPrompts = { remProt, remKcal ->
-        listOf(
-            "Proposer un dîner $remProt g prot. / $remKcal kcal",
-            "Ajuster demain sans compensation",
-            "+0,8 kg en 24 h : eau ou graisse ?",
-            "Comment relancer un plateau ?"
-        )
-    },
-    coachThinking = "Réponse en cours...",
-    coachPlaceholder = "Posez une question au Coach IA...",
-    coachSendCd = "Envoyer au Coach IA",
-    coachAddToDraftBtn = "Ajouter au brouillon Repas",
-    settingsProfileSubNeutral = { name, age -> "$name • $age ans • Mode bien-être neutre" },
-    settingsProfileSubStandard = { name, age, cm, bmi -> "$name • $age ans • $cm cm • IMC $bmi" },
-    languageCardTitle = "Langue / Language",
-    languageCardSubtitle = "Adapte l'interface, les unités et le Coach IA. Le titre officiel « $OFFICIAL_APP_TITLE » reste en anglais.",
-    wellnessPersonalizationTitle = "Bien-être & personnalisation",
-    tcaSwitchTitle = "Mode bien-être neutre (TCA)",
-    tcaSwitchSubtitle = "Masque calories, déficit et courbe de poids sur tous les onglets et adapte le Coach IA.",
-    menstrualSwitchTitle = "Contexte « Cycle menstruel »",
-    menstrualSwitchSubtitle = "Afficher l'étiquette Cycle menstruel lors de l'enregistrement d'une pesée.",
-    appearanceCardTitle = "Apparence",
-    dataExportCardTitle = "Données locales & Export",
-    dataSummaryLine = { m, w, d -> "$m repas • $w pesées • $d journaux enregistrés sur cet appareil." },
-    deleteAllDataBtn = "Supprimer toutes mes données",
-    medicalNoticeTitle = "Cadre médical — $OFFICIAL_APP_TITLE",
-    medicalNoticeBody = "• $OFFICIAL_APP_TITLE est un outil personnel d'auto-suivi et d'information (non-dispositif médical).\n" +
-        "• Les repères s'appuient sur les consensus généraux (Mifflin-St Jeor, lissage EMA, balance énergétique) et doivent être validés par un professionnel de santé pour toute situation clinique.\n" +
-        "• Tout traitement médicamenteux (ex. agonistes GLP-1) relève exclusivement d'un médecin.",
-    exportReadyTitle = { f -> "Export prêt : $f" },
-    exportCacheNote = "Fichier généré localement dans le cache sécurisé de l'appareil.",
-    exportShareSubject = { f -> "Export $OFFICIAL_APP_TITLE ($f)" },
-    exportShareChooser = "Partager votre export",
-    deleteStep1Title = "Étape 1/2 — Sauvegarder avant suppression ?",
-    deleteStep1Body = "Cette action effacera définitivement votre profil, vos repas, vos pesées, vos journaux et vos brouillons hors-ligne de cet appareil. Nous vous recommandons d'exporter une copie JSON d'abord.",
-    deleteStep1ExportFirstBtn = "Exporter JSON d'abord",
-    deleteStep1ContinueBtn = "Continuer vers la suppression",
-    deleteStep2Title = "Étape 2/2 — Confirmation définitive",
-    deleteStep2Body = "Pour confirmer la suppression irréversible de toutes vos données locales, tapez « SUPPRIMER » ci-dessous.",
-    deleteConfirmKeyword = "SUPPRIMER",
-    deleteStep2InputLabel = "Tapez SUPPRIMER",
-    deleteStep2ConfirmBtn = "Tout effacer définitivement",
-    onboardingStepLabel = { step -> "Étape $step / 5" },
-    onboardingHeadline = "Avancez à un rythme durable, sans culpabilité",
-    onboardingSubtitle = "Repères caloriques mesurables, courbe lissée contre les variations d'eau, synchronisation Samsung Health et Coach IA calme et factuel.",
-    onboardingMedicalTitle = "Non-dispositif médical",
-    onboardingMedicalBody = "Outil personnel d'auto-suivi ne remplaçant ni un médecin ni un diététicien. Les traitements médicamenteux (ex. GLP-1) relèvent d'un médecin.",
-    onboardingNameLabel = "Prénom ou pseudo",
-    onboardingDisclaimerCheck = "Je comprends que cette application n'est pas un dispositif médical.",
-    onboardingBioSexPrompt = "Sexe / contexte métabolique :",
-    onboardingAgeLabel = "Âge (ans)",
-    onboardingHeightLabel = "Taille (cm)",
-    onboardingWeightLabel = "Poids initial (kg)",
-    onboardingWaistLabel = "Tour de taille (cm)",
-    onboardingErrAgeMissing = "Renseignez votre âge (en années).",
-    onboardingErrAdultOnly = "Application réservée aux adultes (18 ans et +).",
-    onboardingErrAgeRange = "Vérifiez l'âge saisi (18 à 99 ans).",
-    onboardingErrHeightRange = "Taille attendue entre 130 et 225 cm.",
-    onboardingErrWeightRange = "Poids attendu entre 35 et 260 kg.",
-    onboardingDietTitle = "Préférence alimentaire",
-    onboardingIfThenTitle = "Règle comportementale SI-ALORS",
-    onboardingIfThenCustomLabel = "Votre règle SI-ALORS personnalisée",
-    onboardingContinueBtn = "Continuer",
-    onboardingStartBtn = "Démarrer"
-)
+fun stringsFor(lang: AppLanguage, context: Context? = null): AppStrings =
+    AppStrings(lang, AppResourceStrings.localizedContext(lang, context))
 
-val EnglishStrings = AppStrings(
-    lang = AppLanguage.EN,
-    tabHome = "Home",
-    tabMeals = "Meals",
-    tabTracking = "Track",
-    tabCoach = "AI Coach",
-    today = "Today",
-    save = "Save",
-    cancel = "Cancel",
-    add = "Add",
-    delete = "Delete",
-    retry = "Retry",
-    back = "Back",
-    close = "Close",
-    share = "Share",
-    understood = "Got it",
-    settingsCd = "Settings",
-    prevDayCd = "Previous day",
-    nextDayCd = "Next day",
-    pickDateCd = "Pick a date",
-    clearCd = "Clear",
-    protShort = "prot.",
-    carbsShort = "carbs",
-    fatShort = "fat",
-    fiberShort = "fiber",
-    greetingPrefix = "Hello",
-    neutralWellnessBadge = "Neutral mode",
-    wellnessTodayTitle = "Today's anchors",
-    mealsLoggedCount = { n -> "$n meal(s) logged today" },
-    dailyKcalGoal = "Daily energy budget",
-    kcalRemaining = "kcal left",
-    kcalOverToday = "kcal above target",
-    proteinLabel = "Protein",
-    fiberLabel = "Fiber",
-    hydrationLabel = "Hydration",
-    stepsLabel = "Steps",
-    activeLabel = "Active",
-    checklistTitle = "Daily checklist",
-    checklistAuto = "Auto",
-    checklistManual = "Manual",
-    checklistCompletedCd = "Completed",
-    checklistPendingCd = "Pending",
-    pinnedRuleTitle = "Active IF-THEN rule",
-    trendsTitle = "Trends",
-    deltaEmaLabel = "EMA change",
-    day1Label = "Day 1",
-    energyLabel = "Avg. energy",
-    adherenceLabel = "Consistency",
-    plateauBanner = "Stable EMA trend observed: prioritize daily steps (NEAT), sleep, and dense portions before lowering your target.",
-    hcChecking = "Checking Health Connect...",
-    hcUnavailable = "Health Connect unavailable",
-    hcSyncing = "Syncing Samsung Health...",
-    hcPaused = "Samsung Health paused",
-    hcConnectCta = "Connect Samsung Health",
-    hcRefreshCd = "Sync Samsung Health",
-    hcInstallPlayStore = "Install Health Connect",
-    hcConnectDescription = "Automatically sync steps, active calories, workouts, and weigh-ins from Samsung Health.",
-    hcAlreadyGrantedPaused = "Permissions already granted. Resume sync whenever you want.",
-    hcReactivateBtn = "Resume sync",
-    hcConnectedPrefix = "Connected",
-    hcSyncedAt = { t -> "synced $t" },
-    hcNoDataToday = "No data received for today yet.",
-    hcHistoricalNotice = "No earlier history is currently shared by Samsung Health. You can run a manual 7d or 30d import below.",
-    hcRefreshingBtn = "Syncing...",
-    hcRefreshBtn = "Refresh",
-    hcOpenSettingsCd = "Open Health Connect",
-    hcPauseCd = "Pause Health Connect",
-    hcImport7d = "Import 7d",
-    hcImport30d = "Import 30d",
-    geminiTitle = "Quick AI estimate (BYOK)",
-    geminiInputLabel = "Describe your meal or add a photo",
-    geminiPhotoBtn = "Photo",
-    geminiChangePhotoBtn = "Change",
-    geminiCameraBtn = "Camera",
-    geminiGalleryBtn = "Gallery",
-    geminiRemovePhotoCd = "Remove photo",
-    geminiCameraUnavailable = "No camera app is available on this device.",
-    geminiEstimateBtn = "Estimate",
-    geminiAnalyzingBtn = "Analyzing...",
-    geminiSaveDraftBtn = "Save draft",
-    offlineDraftsTitle = "Pending offline drafts",
-    offlineDraftRetryBtn = "Analyze",
-    pendingLabel = "Pending",
-    loggedMealsTitle = { n -> "Meals logged ($n)" },
-    duplicateMealCd = "Duplicate this meal",
-    deleteMealCd = "Delete this meal",
-    searchFoodTitle = "Open Food Facts search",
-    searchPlaceholder = "e.g., Greek yogurt, oats, chicken breast...",
-    searchBtn = "Search",
-    offSearching = "Searching online...",
-    offIdleHint = "Type 2+ characters for suggestions or tap Search.",
-    offNoResults = { q -> "No products found for \"$q\"." },
-    offResultsHint = { n -> "$n product(s) — values per 100 g." },
-    offFallbackGeminiBtn = "Estimate with AI (BYOK)",
-    offSaveOfflineDraftBtn = "Save offline draft",
-    manualEntryBtn = "Manual entry",
-    manualEntryTitle = { mt -> "Manual entry ($mt)" },
-    mealNameLabel = "Meal or food name",
-    mealReviewTitle = "Review AI estimate",
-    confidencePrefix = "Confidence",
-    portionMode100g = "100 g",
-    portionModeServing = "Serving",
-    portionModeExact = "Exact grams",
-    portionGramsLabel = "Amount (g)",
-    portionReferencePrefix = "Per 100 g",
-    trackingTitle = "Track",
-    weighInCardTitle = "Weigh-in & waist",
-    weightKgLabel = "Weight (kg)",
-    waistCmOptionalLabel = "Waist (cm)",
-    hydrationContextPrompt = "Water retention context (optional):",
-    tagNone = "None",
-    tagSaltyMeal = "Salty meal",
-    tagIntenseWorkout = "Hard workout",
-    tagShortSleep = "Short sleep",
-    tagMenstrualCycle = "Menstrual cycle",
-    saveWeighInBtn = "Save weigh-in",
-    recentWeighInsTitle = "Recent weigh-ins",
-    deleteWeighInCd = "Delete weigh-in",
-    neutralTrackingNotice = "Neutral wellness mode is active: weight and waist logs are hidden. Track sleep, movement, and how you feel.",
-    sleepTitle = "Last night's sleep",
-    addWaterCd = "Add 250 ml",
-    removeWaterCd = "Remove 250 ml",
-    activityJournalTitle = "Today's activity log",
-    dailyStepsLabel = "Daily steps",
-    cardioMinLabel = "Cardio (min)",
-    activeKcalDetectedNote = { kcal -> "Health Connect: $kcal active kcal detected today." },
-    activityMergeRuleNote = "No double-counting: when Health Connect provides today's steps/active kcal, they take priority; manual edits switch the day to Manual.",
-    strengthTrainingTitle = "Strength training",
-    strengthTrainingSubtitle = "Session completed today",
-    wellbeingTitle = "Check-in (mood, hunger, stress)",
-    wellbeingEmptyHint = "Optional — tap to rate from 1 to 5",
-    moodLabel = "Mood",
-    hungerLabel = "Hunger",
-    stressLabel = "Stress",
-    collapseWellbeingCd = "Collapse check-in",
-    expandWellbeingCd = "Expand check-in",
-    formulaLine = { tdee, def, target -> "TDEE $tdee − $def = $target" },
-    workoutsPerWeek = { n -> "$n workout(s)/wk" },
-    tdeeIntegratedNote = { tdee -> "Estimated TDEE: $tdee kcal/day (already includes your weekly workouts)." },
-    ifThenInputLabel = "IF [trigger], THEN [simple action]",
-    ifThenSaveBtn = "Save rule",
-    energyGoalTitle = "Energy goal",
-    budgetPerDayLabel = "Budget / day",
-    deficitLabel = "Deficit",
-    estimatedPaceLabel = "Est. pace",
-    paceZeroLabel = "0\u00A0kg/wk",
-    paceApproxLabel = { v -> "~ -$v\u00A0kg/wk" },
-    maintenanceMark = "Maintenance (0)",
-    safetyFloorAppliedShort = "Safety floor active",
-    activityLevelCardTitle = "Physical activity level",
-    dailyActivityLabel = "Daily movement (NEAT)",
-    weeklyWorkoutsLabel = "Workouts / week",
-    workoutUnit = { n -> "$n / wk" },
-    tdeeEstCompact = { tdee -> "$tdee\u00A0kcal/d" },
-    activityBudgetFooter = { target -> "Calculated budget with your deficit: $target\u00A0kcal/day." },
-    weightChartEmpty = "Log your first weigh-in in Track to display your smoothed EMA trend.",
-    weightChartLegendRaw = "Weigh-ins",
-    weightChartLegendEma = "EMA trend",
-    weightChartSmoothingNote = "The EMA curve smooths normal water fluctuations (±0.5–1.5 kg from sodium, training, sleep, or cycle) so single spikes never skew your trend.",
-    coachTitle = "AI Coach",
-    coachNeutralWelcome = "Hello! I'm your **$OFFICIAL_APP_TITLE** AI Coach (neutral wellness mode).\n" +
-        "• Guidance focuses on **satiety**, **protein & fiber**, **sleep**, and **gentle movement**.\n" +
-        "• Calorie targets and scale weight are never brought up.",
-    coachStandardWelcome = { remKcal, remProt ->
-        "Hello! I'm your **$OFFICIAL_APP_TITLE** AI Coach, synced with your day.\n" +
-            "• You have about **$remKcal kcal** and **$remProt g of protein** remaining today.\n" +
-            "• Ask for a meal idea (1-tap send to Meals draft), an IF-THEN habit, or a calm read on your trend."
-    },
-    coachNeutralPrompts = listOf(
-        "Suggest a filling high-protein dinner",
-        "Handle evening cravings without guilt",
-        "Improve my sleep and stress recovery",
-        "Gentle movement idea for today"
-    ),
-    coachStandardPrompts = { remProt, remKcal ->
-        listOf(
-            "Suggest a dinner: $remProt g prot / $remKcal kcal",
-            "Reset tomorrow without over-restricting",
-            "+0.8 kg in 24h: water or fat?",
-            "How to navigate a weight plateau?"
-        )
-    },
-    coachThinking = "Thinking...",
-    coachPlaceholder = "Ask your AI Coach...",
-    coachSendCd = "Send to AI Coach",
-    coachAddToDraftBtn = "Add to Meal draft",
-    settingsProfileSubNeutral = { name, age -> "$name • $age yrs • Neutral wellness mode" },
-    settingsProfileSubStandard = { name, age, cm, bmi -> "$name • $age yrs • $cm cm • BMI $bmi" },
-    languageCardTitle = "Language / Langue",
-    languageCardSubtitle = "Updates the interface, formatting, and AI Coach language. The official title \"$OFFICIAL_APP_TITLE\" always remains in English.",
-    wellnessPersonalizationTitle = "Wellness & personalization",
-    tcaSwitchTitle = "Neutral wellness mode (ED-safe)",
-    tcaSwitchSubtitle = "Hides calories, deficit, and weight trend across all tabs and adapts the AI Coach.",
-    menstrualSwitchTitle = "\"Menstrual cycle\" context",
-    menstrualSwitchSubtitle = "Show the Menstrual cycle tag when logging a weigh-in.",
-    appearanceCardTitle = "Appearance",
-    dataExportCardTitle = "Local data & Export",
-    dataSummaryLine = { m, w, d -> "$m meals • $w weigh-ins • $d daily logs stored locally on this device." },
-    deleteAllDataBtn = "Delete all my data",
-    medicalNoticeTitle = "Medical notice — $OFFICIAL_APP_TITLE",
-    medicalNoticeBody = "• $OFFICIAL_APP_TITLE is a personal self-tracking and educational tool (not a medical device).\n" +
-        "• Formulas rely on general evidence-based guidelines (Mifflin-St Jeor, EMA smoothing, energy balance) and should be reviewed with a qualified healthcare clinician for clinical use.\n" +
-        "• Any prescription medication (e.g., GLP-1 agonists) is strictly managed by a physician.",
-    exportReadyTitle = { f -> "Export ready: $f" },
-    exportCacheNote = "File generated locally in the app's private cache.",
-    exportShareSubject = { f -> "$OFFICIAL_APP_TITLE Export ($f)" },
-    exportShareChooser = "Share your export",
-    deleteStep1Title = "Step 1/2 — Back up before deleting?",
-    deleteStep1Body = "This will permanently erase your profile, meals, weigh-ins, daily logs, and offline drafts from this device. We recommend exporting a JSON backup first.",
-    deleteStep1ExportFirstBtn = "Export JSON first",
-    deleteStep1ContinueBtn = "Continue to deletion",
-    deleteStep2Title = "Step 2/2 — Final confirmation",
-    deleteStep2Body = "To permanently erase all local data, type \"DELETE\" below.",
-    deleteConfirmKeyword = "DELETE",
-    deleteStep2InputLabel = "Type DELETE",
-    deleteStep2ConfirmBtn = "Erase everything permanently",
-    onboardingStepLabel = { step -> "Step $step / 5" },
-    onboardingHeadline = "Sustainable weight care, without guilt",
-    onboardingSubtitle = "Measurable energy targets, water-smoothed EMA trends, Samsung Health sync, and a calm, factual AI Coach.",
-    onboardingMedicalTitle = "Not a medical device",
-    onboardingMedicalBody = "Personal tracking tool that does not replace a physician or registered dietitian. Medications (e.g., GLP-1) are managed strictly by a doctor.",
-    onboardingNameLabel = "First name or nickname",
-    onboardingDisclaimerCheck = "I understand this application is not a medical device.",
-    onboardingBioSexPrompt = "Sex / metabolic baseline:",
-    onboardingAgeLabel = "Age (years)",
-    onboardingHeightLabel = "Height (cm)",
-    onboardingWeightLabel = "Starting weight (kg)",
-    onboardingWaistLabel = "Waist (cm)",
-    onboardingErrAgeMissing = "Please enter your age in years.",
-    onboardingErrAdultOnly = "This app is designed for adults (18+).",
-    onboardingErrAgeRange = "Please check age (18 to 99 years).",
-    onboardingErrHeightRange = "Expected height between 130 and 225 cm.",
-    onboardingErrWeightRange = "Expected weight between 35 and 260 kg.",
-    onboardingDietTitle = "Dietary preference",
-    onboardingIfThenTitle = "IF-THEN behavioral rule",
-    onboardingIfThenCustomLabel = "Your custom IF-THEN rule",
-    onboardingContinueBtn = "Continue",
-    onboardingStartBtn = "Get started"
-)
+val EnglishStrings: AppStrings get() = stringsFor(AppLanguage.EN)
+val FrenchStrings: AppStrings get() = stringsFor(AppLanguage.FR)
+val SpanishStrings: AppStrings get() = stringsFor(AppLanguage.ES)
 
-fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
-    AppLanguage.FR -> FrenchStrings
-    AppLanguage.EN -> EnglishStrings
-}
-
-val LocalAppStrings = staticCompositionLocalOf<AppStrings> { FrenchStrings }
+val LocalAppStrings = staticCompositionLocalOf<AppStrings> { stringsFor(AppLanguage.EN) }

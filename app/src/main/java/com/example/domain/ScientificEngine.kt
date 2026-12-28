@@ -1,5 +1,6 @@
 package com.example.domain
 
+import com.example.R
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -189,16 +190,17 @@ object ScientificEngine {
             .mapValues { (_, dayMeals) -> dayMeals.sumOf { it.caloriesKcal } }
             .filterValues { it in minValidIntakeKcal..maxValidIntakeKcal }
 
-        val isEn = profile.appLanguage == AppLanguage.EN
+        val lang = profile.appLanguage
         var estimatedTdee = baselineTdee
         var confidence = TdeeConfidence.ESTIMATED_EQUATION
         var uncertaintyPct = if (profile.biologicalSex == BiologicalSex.NEUTRAL) 14 else 12
         var dataDaysUsed = dailyKcalMap.size
-        var methodExplanation = if (isEn) {
-            "Mifflin-St Jeor × activity (${profile.activityLevel.label(profile.appLanguage)}, ${profile.weeklyWorkoutSessions} workout(s)/wk)."
-        } else {
-            "Mifflin-St Jeor × activité (${profile.activityLevel.label(profile.appLanguage)}, ${profile.weeklyWorkoutSessions} séance(s)/sem)."
-        }
+        var methodExplanation = AppResourceStrings.getString(
+            lang,
+            R.string.sci_method_equation,
+            profile.activityLevel.label(lang),
+            profile.weeklyWorkoutSessions
+        )
 
         if (smoothed.size >= 2 && dailyKcalMap.size >= 7) {
             val latestPoint = smoothed.last()
@@ -223,19 +225,22 @@ object ScientificEngine {
                 if (windowIntakeDays.size >= 21 && spanDays >= 18) {
                     confidence = TdeeConfidence.ADAPTIVE_CALIBRATED
                     uncertaintyPct = 6
-                    methodExplanation = if (isEn) {
-                        "Calibrated on ${windowIntakeDays.size} meal days and $spanDays EMA days (${LocaleFormatters.formatSigned1(deltaWeightKg, profile.appLanguage)} kg)."
-                    } else {
-                        "Calibré sur ${windowIntakeDays.size} jours de repas et $spanDays jours EMA (${LocaleFormatters.formatSigned1(deltaWeightKg, profile.appLanguage)} kg)."
-                    }
+                    methodExplanation = AppResourceStrings.getString(
+                        lang,
+                        R.string.sci_method_calibrated,
+                        windowIntakeDays.size,
+                        spanDays,
+                        LocaleFormatters.formatSigned1(deltaWeightKg, lang)
+                    )
                 } else {
                     confidence = TdeeConfidence.CALIBRATING
                     uncertaintyPct = 9
-                    methodExplanation = if (isEn) {
-                        "Hybrid calibration (${(blendWeight * 100).roundToInt()}% real data over ${windowIntakeDays.size}d)."
-                    } else {
-                        "Calibration hybride (${(blendWeight * 100).roundToInt()} % données réelles sur ${windowIntakeDays.size} j)."
-                    }
+                    methodExplanation = AppResourceStrings.getString(
+                        lang,
+                        R.string.sci_method_hybrid,
+                        (blendWeight * 100).roundToInt(),
+                        windowIntakeDays.size
+                    )
                 }
             }
         }
@@ -267,21 +272,13 @@ object ScientificEngine {
                 targetKcal = estimatedTdee
                 plannedDeficit = 0
                 safetyFloorApplied = true
-                safetyFloorReason = if (isEn) {
-                    "Neutral wellness mode active: no calorie deficit is imposed."
-                } else {
-                    "Mode bien-être neutre actif : aucun déficit calorique imposé."
-                }
+                safetyFloorReason = AppResourceStrings.getString(lang, R.string.sci_floor_neutral)
             }
             bmi < 18.5 -> {
                 targetKcal = max(estimatedTdee, sexFloorKcal)
                 plannedDeficit = 0
                 safetyFloorApplied = true
-                safetyFloorReason = if (isEn) {
-                    "BMI < 18.5: calorie deficit disabled for safety. Clinical advice recommended."
-                } else {
-                    "IMC < 18,5 : déficit désactivé par sécurité. Avis médical recommandé."
-                }
+                safetyFloorReason = AppResourceStrings.getString(lang, R.string.sci_floor_bmi)
             }
             desiredDeficit == 0 -> {
                 targetKcal = max(estimatedTdee, sexFloorKcal)
@@ -294,11 +291,7 @@ object ScientificEngine {
                     targetKcal = absoluteFloor
                     plannedDeficit = max(0, estimatedTdee - targetKcal)
                     safetyFloorApplied = true
-                    safetyFloorReason = if (isEn) {
-                        "Safety floor applied ($absoluteFloor kcal/day) to avoid excessive restriction."
-                    } else {
-                        "Plancher de sécurité appliqué ($absoluteFloor kcal/j) pour éviter une restriction excessive."
-                    }
+                    safetyFloorReason = AppResourceStrings.getString(lang, R.string.sci_floor_applied, absoluteFloor)
                 } else {
                     targetKcal = proposedTarget
                     plannedDeficit = desiredDeficit
@@ -354,7 +347,7 @@ object ScientificEngine {
         adaptiveState: AdaptiveTDEEState
     ): List<SafetyAlert> {
         val alerts = mutableListOf<SafetyAlert>()
-        val isEn = profile.appLanguage == AppLanguage.EN
+        val lang = profile.appLanguage
         val latestWeight = smoothedWeights.lastOrNull()?.emaWeightKg ?: profile.currentWeightKg
         val bmi = calculateBmi(latestWeight, profile.heightCm)
 
@@ -362,26 +355,18 @@ object ScientificEngine {
             alerts.add(
                 SafetyAlert(
                     severity = AlertSeverity.INFO,
-                    title = if (isEn) "Neutral wellness mode active" else "Mode bien-être neutre activé",
-                    message = if (isEn) "Calorie deficit and scale pressure are hidden." else "Le déficit calorique et la pression de la balance sont masqués.",
-                    recommendation = if (isEn) "Focus on regular meals, sleep, and gentle movement." else "Privilégiez régularité, sommeil et mouvement doux."
+                    title = AppResourceStrings.getString(lang, R.string.sci_alert_neutral_title),
+                    message = AppResourceStrings.getString(lang, R.string.sci_alert_neutral_msg),
+                    recommendation = AppResourceStrings.getString(lang, R.string.sci_alert_neutral_rec)
                 )
             )
         } else if (profile.hasEatingDisorderHistory) {
             alerts.add(
                 SafetyAlert(
                     severity = AlertSeverity.INFO,
-                    title = if (isEn) "ED history noted — neutral mode available" else "Antécédent TCA conservé — mode neutre disponible",
-                    message = if (isEn) {
-                        "Calorie and weight figures are shown following your confirmation. Your ED history remains recorded for safety."
-                    } else {
-                        "Les chiffres de calories et de poids sont affichés suite à votre confirmation. Votre antécédent TCA reste enregistré par sécurité."
-                    },
-                    recommendation = if (isEn) {
-                        "Re-enable Neutral Wellness Mode anytime in Goals & Profile, and consult a clinician if numbers feel stressful."
-                    } else {
-                        "Réactivez le Mode bien-être neutre à tout moment dans Objectifs & Profil, et consultez un professionnel si les chiffres deviennent pesants."
-                    }
+                    title = AppResourceStrings.getString(lang, R.string.sci_alert_ed_title),
+                    message = AppResourceStrings.getString(lang, R.string.sci_alert_ed_msg),
+                    recommendation = AppResourceStrings.getString(lang, R.string.sci_alert_ed_rec)
                 )
             )
         }
@@ -392,28 +377,20 @@ object ScientificEngine {
                 if (isNeutralMode) {
                     SafetyAlert(
                         severity = AlertSeverity.CRITICAL,
-                        title = if (isEn) "Important health check" else "Repère santé important",
-                        message = if (isEn) {
-                            "Your profile suggests seeking supportive medical guidance before making dietary changes."
-                        } else {
-                            "Votre profil indique un besoin de suivi médical attentif avant tout changement alimentaire."
-                        },
-                        recommendation = if (isEn) {
-                            "Consult a physician or registered dietitian for personalized care."
-                        } else {
-                            "Consultez un médecin ou un diététicien pour un accompagnement bienveillant."
-                        }
+                        title = AppResourceStrings.getString(lang, R.string.sci_alert_bmi_neutral_title),
+                        message = AppResourceStrings.getString(lang, R.string.sci_alert_bmi_neutral_msg),
+                        recommendation = AppResourceStrings.getString(lang, R.string.sci_alert_bmi_neutral_rec)
                     )
                 } else {
                     SafetyAlert(
                         severity = AlertSeverity.CRITICAL,
-                        title = if (isEn) {
-                            "BMI below 18.5 (${LocaleFormatters.format1(bmi, profile.appLanguage)})"
-                        } else {
-                            "IMC inférieur à 18,5 (${LocaleFormatters.formatFr1(bmi)})"
-                        },
-                        message = if (isEn) "Weight loss is not recommended at this BMI." else "Une perte de poids n'est pas recommandée à ce niveau d'IMC.",
-                        recommendation = if (isEn) "Consult a physician or registered dietitian for personalized guidance." else "Consultez un médecin ou un diététicien pour un bilan personnalisé."
+                        title = AppResourceStrings.getString(
+                            lang,
+                            R.string.sci_alert_bmi_title,
+                            LocaleFormatters.format1(bmi, lang)
+                        ),
+                        message = AppResourceStrings.getString(lang, R.string.sci_alert_bmi_msg),
+                        recommendation = AppResourceStrings.getString(lang, R.string.sci_alert_bmi_rec)
                     )
                 }
             )
@@ -429,7 +406,7 @@ object ScientificEngine {
                     val weeklyLossKg = abs(deltaKg) / (spanDays / 7.0)
                     val weeklyLossPct = (weeklyLossKg / ref.emaWeightKg) * 100.0
                     if (weeklyLossPct > RAPID_WEIGHT_LOSS_THRESHOLD_PCT) {
-                        val strings = if (isEn) EnglishStrings else FrenchStrings
+                        val strings = stringsFor(lang)
                         alerts.add(
                             SafetyAlert(
                                 severity = AlertSeverity.WARNING,
@@ -447,13 +424,9 @@ object ScientificEngine {
             alerts.add(
                 SafetyAlert(
                     severity = AlertSeverity.INFO,
-                    title = if (isEn) "Calorie safety floor active" else "Plancher calorique de sécurité actif",
+                    title = AppResourceStrings.getString(lang, R.string.sci_alert_floor_title),
                     message = adaptiveState.safetyFloorReason,
-                    recommendation = if (isEn) {
-                        "Prefer increasing daily steps (NEAT) rather than cutting food further."
-                    } else {
-                        "Augmentez plutôt les pas quotidiens (NEAT) que de réduire davantage l'assiette."
-                    }
+                    recommendation = AppResourceStrings.getString(lang, R.string.sci_alert_floor_rec)
                 )
             )
         }
@@ -559,87 +532,72 @@ object ScientificEngine {
             plateauAdherencePct != null &&
             plateauAdherencePct >= PLATEAU_MIN_ADHERENCE_PERCENT
 
-        val isEn = profile.appLanguage == AppLanguage.EN
+        val lang = profile.appLanguage
         val hypotheses = mutableListOf<String>()
         val adjustments = mutableListOf<String>()
 
         if (isPlateau) {
-            hypotheses.add(
-                if (isEn) "Energy-dense items (oils, dressings, drinks) are often underestimated by 15–30%."
-                else "Portions denses (huiles, sauces, boissons) parfois sous-estimées de 15–30 %."
-            )
+            hypotheses.add(AppResourceStrings.getString(lang, R.string.sci_plateau_hyp_dense))
             if (plateauAvgSteps != null && plateauAvgSteps < adaptiveState.stepsTarget) {
                 hypotheses.add(
-                    if (isEn) "Lower daily movement (NEAT): $plateauAvgSteps steps/day avg (target ${adaptiveState.stepsTarget})."
-                    else "Baisse du NEAT : $plateauAvgSteps pas/j en moyenne (cible ${adaptiveState.stepsTarget})."
+                    AppResourceStrings.getString(
+                        lang,
+                        R.string.sci_plateau_hyp_neat_low,
+                        plateauAvgSteps,
+                        adaptiveState.stepsTarget
+                    )
                 )
             } else {
-                hypotheses.add(
-                    if (isEn) "Natural adaptation in everyday movement (NEAT)."
-                    else "Adaptation spontanée du mouvement quotidien (NEAT)."
-                )
+                hypotheses.add(AppResourceStrings.getString(lang, R.string.sci_plateau_hyp_neat_adapt))
             }
             if (plateauAvgSleep != null && plateauAvgSleep < 7.0) {
-                val sleepStr = LocaleFormatters.format1(plateauAvgSleep, profile.appLanguage)
-                hypotheses.add(
-                    if (isEn) "Short sleep (${sleepStr}h/night): water retention and stronger hunger cues."
-                    else "Sommeil court ($sleepStr h/nuit) : rétention d'eau et faim accrue."
-                )
+                val sleepStr = LocaleFormatters.format1(plateauAvgSleep, lang)
+                hypotheses.add(AppResourceStrings.getString(lang, R.string.sci_plateau_hyp_sleep, sleepStr))
             } else {
-                hypotheses.add(
-                    if (isEn) "Temporary water retention (sodium, workouts, hormonal shifts)."
-                    else "Rétention hydrique transitoire (sel, sport, cycle hormonal)."
-                )
+                hypotheses.add(AppResourceStrings.getString(lang, R.string.sci_plateau_hyp_water))
             }
-            adjustments.add(
-                if (isEn) "Measure 3 energy-dense items accurately for 4 days."
-                else "Recalibrez 3 aliments denses pendant 4 jours."
-            )
-            adjustments.add(
-                if (isEn) "Add +1,500 daily steps before lowering calories further."
-                else "Ajoutez +1 500 pas/j avant de baisser les calories."
-            )
+            adjustments.add(AppResourceStrings.getString(lang, R.string.sci_plateau_adj_dense))
+            adjustments.add(AppResourceStrings.getString(lang, R.string.sci_plateau_adj_steps))
         } else if (hasFlatTrendOverPlateauWindow && plateauAdherencePct != null && plateauAdherencePct < PLATEAU_MIN_ADHERENCE_PERCENT) {
             hypotheses.add(
-                if (isEn) "Recent adherence ($plateauAdherencePct% over ${effectivePlateauWindow}d) is below the $PLATEAU_MIN_ADHERENCE_PERCENT% threshold needed to confirm a true plateau."
-                else "L'adhérence récente ($plateauAdherencePct % sur $effectivePlateauWindow j) reste sous le seuil de $PLATEAU_MIN_ADHERENCE_PERCENT % requis pour confirmer un vrai plateau."
+                AppResourceStrings.getString(
+                    lang,
+                    R.string.sci_plateau_low_adherence,
+                    plateauAdherencePct,
+                    effectivePlateauWindow,
+                    PLATEAU_MIN_ADHERENCE_PERCENT
+                )
             )
-            adjustments.add(
-                if (isEn) "Aim for steady, relaxed consistency over the next 7–10 days before adjusting your energy target."
-                else "Visez une régularité simple sur les 7 à 10 prochains jours avant d'ajuster votre repère énergétique."
-            )
+            adjustments.add(AppResourceStrings.getString(lang, R.string.sci_plateau_adj_consistency))
         } else if (validIntakeDays.size < 5) {
             hypotheses.add(
-                if (isEn) "Limited data over the last ${windowDays}d (${validIntakeDays.size} logged meal day(s))."
-                else "Encore peu de données sur $windowDays j (${validIntakeDays.size} j de repas)."
+                AppResourceStrings.getString(
+                    lang,
+                    R.string.sci_plateau_limited_data,
+                    windowDays,
+                    validIntakeDays.size
+                )
             )
-            adjustments.add(
-                if (isEn) "Log main meals and 3–4 weigh-ins per week to refine your TDEE."
-                else "Notez vos repas principaux et 3–4 pesées/semaine pour affiner le TDEE."
-            )
+            adjustments.add(AppResourceStrings.getString(lang, R.string.sci_plateau_adj_log_more))
         } else {
-            hypotheses.add(
-                if (isEn) "The EMA curve smooths out normal water fluctuations (±0.5 to 1.5 kg)."
-                else "La courbe EMA lisse les variations normales d'eau (±0,5 à 1,5 kg)."
-            )
+            hypotheses.add(AppResourceStrings.getString(lang, R.string.sci_plateau_ema_note))
             if (avgProtein != null && avgProtein < adaptiveState.proteinRangeLowG) {
                 adjustments.add(
-                    if (isEn) "Avg protein (${avgProtein.roundToInt()} g) is below target (${adaptiveState.proteinRangeLowG}–${adaptiveState.proteinRangeHighG} g)."
-                    else "Protéines moy. (${avgProtein.roundToInt()} g) sous la cible (${adaptiveState.proteinRangeLowG}–${adaptiveState.proteinRangeHighG} g)."
+                    AppResourceStrings.getString(
+                        lang,
+                        R.string.sci_plateau_adj_protein,
+                        avgProtein.roundToInt(),
+                        adaptiveState.proteinRangeLowG,
+                        adaptiveState.proteinRangeHighG
+                    )
                 )
             }
             if (avgSleep != null && avgSleep < 7.0) {
-                val sleepStr = LocaleFormatters.format1(avgSleep, profile.appLanguage)
-                adjustments.add(
-                    if (isEn) "Average sleep is ${sleepStr}h: aiming for 7–8h supports satiety."
-                    else "Sommeil moyen de $sleepStr h : viser 7–8 h améliore la satiété."
-                )
+                val sleepStr = LocaleFormatters.format1(avgSleep, lang)
+                adjustments.add(AppResourceStrings.getString(lang, R.string.sci_plateau_adj_sleep, sleepStr))
             }
             if (adjustments.isEmpty()) {
-                adjustments.add(
-                    if (isEn) "Steady, sustainable pace — keep going with flexibility."
-                    else "Trajectoire cohérente et durable : poursuivez avec souplesse."
-                )
+                adjustments.add(AppResourceStrings.getString(lang, R.string.sci_plateau_adj_steady))
             }
         }
 
@@ -666,7 +624,8 @@ object ScientificEngine {
         todayMeals: List<MealEntry>,
         adaptiveState: AdaptiveTDEEState
     ): NextBestAction? {
-        val isEn = profile.appLanguage == AppLanguage.EN
+        val lang = profile.appLanguage
+        val s = stringsFor(lang)
         val totalProtein = todayMeals.sumOf { it.proteinG }
         val totalFiber = todayMeals.sumOf { it.fiberG }
         val isNeutralMode = profile.neutralWellnessMode
@@ -676,33 +635,33 @@ object ScientificEngine {
 
         return when {
             waterMl < (adaptiveState.waterTargetMl * 0.45).roundToInt() -> NextBestAction(
-                title = if (isEn) "Drink a full glass of water (+250 ml)" else "Boire un grand verre d'eau (+250 ml)",
-                subtitle = if (isEn) "Hydration supports satiety and steady energy." else "L'hydratation soutient la satiété et l'énergie.",
-                tag = if (isEn) "Hydration" else "Hydratation",
+                title = AppResourceStrings.getString(lang, R.string.sci_nba_water_title),
+                subtitle = AppResourceStrings.getString(lang, R.string.sci_nba_water_sub),
+                tag = s.hydrationLabel,
                 targetTabIndex = 2
             )
             todayMeals.isNotEmpty() && !isNeutralMode && totalProtein < adaptiveState.proteinRangeLowG * 0.55 -> NextBestAction(
-                title = if (isEn) "Add a protein source" else "Ajouter une source de protéines",
-                subtitle = if (isEn) "Aim for 25–35 g at your next meal for satiety." else "Visez 25–35 g au prochain repas pour la satiété.",
-                tag = if (isEn) "Protein" else "Protéines",
+                title = AppResourceStrings.getString(lang, R.string.sci_nba_protein_title),
+                subtitle = AppResourceStrings.getString(lang, R.string.sci_nba_protein_sub),
+                tag = s.proteinLabel,
                 targetTabIndex = 1
             )
             todayMeals.isNotEmpty() && totalFiber < adaptiveState.fiberTargetG * 0.45 -> NextBestAction(
-                title = if (isEn) "Add a serving of fiber" else "Ajouter une portion de fibres",
-                subtitle = if (isEn) "Vegetables, whole fruit, or legumes." else "Légumes, fruits entiers ou légumineuses.",
-                tag = if (isEn) "Fiber" else "Fibres",
+                title = AppResourceStrings.getString(lang, R.string.sci_nba_fiber_title),
+                subtitle = AppResourceStrings.getString(lang, R.string.sci_nba_fiber_sub),
+                tag = s.fiberLabel,
                 targetTabIndex = 1
             )
             steps < (adaptiveState.stepsTarget * 0.5).roundToInt() -> NextBestAction(
-                title = if (isEn) "Take a short 10–15 min walk" else "Marche courte de 10–15 min",
-                subtitle = if (isEn) "Everyday movement (NEAT) gently boosts energy balance." else "Le mouvement quotidien (NEAT) booste la dépense.",
+                title = AppResourceStrings.getString(lang, R.string.sci_nba_walk_title),
+                subtitle = AppResourceStrings.getString(lang, R.string.sci_nba_walk_sub),
                 tag = "NEAT",
                 targetTabIndex = 2
             )
             sleep == null -> NextBestAction(
-                title = if (isEn) "Log your sleep duration" else "Noter votre durée de sommeil",
-                subtitle = if (isEn) "Sleeping under 7h increases hunger cues the next day." else "Un sommeil < 7 h augmente la faim le lendemain.",
-                tag = if (isEn) "Sleep" else "Sommeil",
+                title = AppResourceStrings.getString(lang, R.string.sci_nba_sleep_title),
+                subtitle = AppResourceStrings.getString(lang, R.string.sci_nba_sleep_sub),
+                tag = AppResourceStrings.getString(lang, R.string.sci_nba_sleep_tag),
                 targetTabIndex = 2
             )
             else -> null
@@ -717,7 +676,8 @@ object ScientificEngine {
         adaptiveState: AdaptiveTDEEState
     ): List<ResolvedChecklistItem> {
         val neutralMode = profile.neutralWellnessMode
-        val isEn = profile.appLanguage == AppLanguage.EN
+        val lang = profile.appLanguage
+        val s = stringsFor(lang)
         val todayKcal = todayMeals.sumOf { it.caloriesKcal }
         val targetKcal = adaptiveState.recommendedTargetKcal
 
@@ -736,7 +696,7 @@ object ScientificEngine {
                 ChecklistHabit.CALORIE_BUDGET -> {
                     val ok = todayKcal > 0 && todayKcal <= targetKcal + 150
                     val label = if (todayKcal == 0) {
-                        if (isEn) "No meals logged yet" else "Aucun repas noté"
+                        s.noMealsEmptyTitle
                     } else {
                         "$todayKcal / $targetKcal\u00A0kcal"
                     }
@@ -746,21 +706,20 @@ object ScientificEngine {
                     val ok = todayLog.steps >= adaptiveState.stepsTarget ||
                         todayLog.cardioMinutes >= 20 ||
                         todayLog.resistanceTrainingDone
-                    val stepsUnit = if (isEn) "steps" else "pas"
+                    val stepsUnit = s.stepsUnit
                     val label = when {
                         todayLog.steps > 0 -> "${todayLog.steps} / ${adaptiveState.stepsTarget}\u00A0$stepsUnit"
-                        todayLog.cardioMinutes > 0 -> if (isEn) "${todayLog.cardioMinutes} min cardio" else "${todayLog.cardioMinutes} min sport"
-                        todayLog.resistanceTrainingDone -> if (isEn) "Strength done" else "Renforcement validé"
+                        todayLog.cardioMinutes > 0 -> AppResourceStrings.getString(lang, R.string.sci_check_cardio, todayLog.cardioMinutes)
+                        todayLog.resistanceTrainingDone -> AppResourceStrings.getString(lang, R.string.sci_check_strength_done)
                         else -> "0 / ${adaptiveState.stepsTarget}\u00A0$stepsUnit"
                     }
                     ok to label
                 }
                 ChecklistHabit.MORNING_WEIGH_IN -> {
-                    weighedToday to when {
-                        weighedToday && isEn -> "Logged today"
-                        weighedToday -> "Enregistrée aujourd'hui"
-                        isEn -> "Pending this morning"
-                        else -> "À faire ce matin"
+                    weighedToday to if (weighedToday) {
+                        AppResourceStrings.getString(lang, R.string.sci_check_weighed_today)
+                    } else {
+                        AppResourceStrings.getString(lang, R.string.sci_check_weigh_pending)
                     }
                 }
             }

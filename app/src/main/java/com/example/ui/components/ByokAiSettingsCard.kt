@@ -50,7 +50,6 @@ import com.example.data.ai.ByokAiConfig
 import com.example.data.ai.ByokEndpointValidation
 import com.example.data.ai.ByokEndpointValidator
 import com.example.data.ai.ByokProvider
-import com.example.domain.AppLanguage
 import com.example.domain.LocalAppStrings
 import com.example.ui.ByokTestUiState
 
@@ -73,7 +72,6 @@ fun ByokAiSettingsCard(
     modifier: Modifier = Modifier
 ) {
     val s = LocalAppStrings.current
-    val isEn = s.lang == AppLanguage.EN
     var showApiKey by remember { mutableStateOf(false) }
 
     val endpointValidation = remember(config.endpointUrl) {
@@ -108,11 +106,11 @@ fun ByokAiSettingsCard(
                     )
                     Column {
                         Text(
-                            text = if (isEn) "Optional AI Assistant (BYOK)" else "Assistant IA optionnel (BYOK)",
+                            text = s.byokCardTitle,
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = if (isEn) "Off by default • Zero telemetry" else "Désactivé par défaut • Zéro télémétrie",
+                            text = s.byokCardSubtitle,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -126,19 +124,7 @@ fun ByokAiSettingsCard(
             }
 
             Text(
-                text = if (!config.enabled) {
-                    if (isEn) {
-                        "SteadyPace runs 100% locally with CIQUAL/ANSES, Open Food Facts, adaptive TDEE, and the on-device EBM Coach. Enable BYOK only if you want to connect your own API key (Gemini REST, OpenAI-compatible, or local Ollama)."
-                    } else {
-                        "SteadyPace fonctionne 100 % localement avec CIQUAL/ANSES, Open Food Facts, le TDEE adaptatif et le Coach EBM embarqué. Activez le mode BYOK uniquement si vous souhaitez brancher votre propre clé API (Gemini REST, compatible OpenAI ou Ollama local)."
-                    }
-                } else {
-                    if (isEn) {
-                        "Your API key stays strictly on this device, is never exported in JSON/CSV backups, and is wiped if you delete all local data."
-                    } else {
-                        "Votre clé API reste strictement sur cet appareil, n'est jamais exportée dans les sauvegardes JSON/CSV et est effacée si vous supprimez vos données locales."
-                    }
-                },
+                text = if (!config.enabled) s.byokDescDisabled else s.byokDescEnabled,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -147,7 +133,7 @@ fun ByokAiSettingsCard(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 
                 Text(
-                    text = if (isEn) "Provider" else "Fournisseur",
+                    text = s.byokProviderLabel,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
                 )
                 FlowRow(
@@ -167,7 +153,7 @@ fun ByokAiSettingsCard(
                 OutlinedTextField(
                     value = config.endpointUrl,
                     onValueChange = onUpdateEndpoint,
-                    label = { Text(if (isEn) "API Endpoint URL" else "URL de l'endpoint API") },
+                    label = { Text(s.byokEndpointLabel) },
                     singleLine = true,
                     isError = endpointValidation is ByokEndpointValidation.Invalid,
                     supportingText = {
@@ -181,11 +167,9 @@ fun ByokAiSettingsCard(
                             is ByokEndpointValidation.Valid -> {
                                 Text(
                                     text = if (endpointValidation.isLoopback) {
-                                        if (isEn) "Local loopback endpoint (stays on your device/local network)."
-                                        else "Endpoint local (aucun envoi vers un cloud externe)."
+                                        s.byokEndpointLoopbackHint
                                     } else {
-                                        if (isEn) "HTTPS cloud endpoint: prompts & meal photos are sent directly to this provider."
-                                        else "Endpoint cloud HTTPS : vos prompts et photos repas sont envoyés directement à ce fournisseur."
+                                        s.byokEndpointCloudHint
                                     }
                                 )
                             }
@@ -200,7 +184,7 @@ fun ByokAiSettingsCard(
                 OutlinedTextField(
                     value = config.modelName,
                     onValueChange = onUpdateModel,
-                    label = { Text(if (isEn) "Model name" else "Nom du modèle") },
+                    label = { Text(s.byokModelLabel) },
                     placeholder = { Text(config.provider.defaultModel) },
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium,
@@ -215,9 +199,9 @@ fun ByokAiSettingsCard(
                     label = {
                         Text(
                             if (config.provider.requiresApiKey) {
-                                if (isEn) "Personal API key" else "Clé API personnelle"
+                                s.byokApiKeyRequiredLabel
                             } else {
-                                if (isEn) "API key (optional for Ollama)" else "Clé API (optionnelle pour Ollama)"
+                                s.byokApiKeyOptionalLabel
                             }
                         )
                     },
@@ -229,7 +213,7 @@ fun ByokAiSettingsCard(
                         ) {
                             Icon(
                                 imageVector = if (showApiKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                contentDescription = if (isEn) "Toggle key visibility" else "Afficher ou masquer la clé"
+                                contentDescription = s.byokToggleVisibilityCd
                             )
                         }
                     },
@@ -261,11 +245,11 @@ fun ByokAiSettingsCard(
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(if (isEn) "Testing..." else "Test...", maxLines = 1, softWrap = false)
+                            Text(s.byokTestingBtn, maxLines = 1, softWrap = false)
                         } else {
                             Icon(Icons.Rounded.WifiTethering, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (isEn) "Test connection" else "Tester la connexion", maxLines = 1, softWrap = false)
+                            Text(s.byokTestConnectionBtn, maxLines = 1, softWrap = false)
                         }
                     }
 
@@ -279,7 +263,7 @@ fun ByokAiSettingsCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = if (isEn) "Clear API key" else "Effacer la clé API",
+                                contentDescription = s.byokClearKeyCd,
                                 modifier = Modifier.size(18.dp)
                             )
                         }

@@ -1,9 +1,12 @@
 package com.example.data.ai
 
 import android.graphics.Bitmap
+import androidx.annotation.StringRes
+import com.example.R
 import com.example.domain.ActivityDataSource
 import com.example.domain.AdaptiveTDEEState
 import com.example.domain.AppLanguage
+import com.example.domain.AppResourceStrings
 import com.example.domain.DailyLog
 import com.example.domain.MealEntry
 import com.example.domain.ParsedMealEstimate
@@ -46,11 +49,14 @@ enum class ByokProvider(
         requiresApiKey = false
     );
 
-    fun label(lang: AppLanguage): String = when (this) {
-        GEMINI_REST -> "Gemini API"
-        OPENAI_COMPATIBLE -> if (lang == AppLanguage.EN) "OpenAI-compatible" else "Compatible OpenAI"
-        OLLAMA_LOCAL -> if (lang == AppLanguage.EN) "Ollama (local)" else "Ollama (local)"
-    }
+    fun label(lang: AppLanguage): String = AppResourceStrings.getString(
+        lang,
+        when (this) {
+            GEMINI_REST -> R.string.byok_provider_gemini
+            OPENAI_COMPATIBLE -> R.string.byok_provider_openai
+            OLLAMA_LOCAL -> R.string.byok_provider_ollama
+        }
+    )
 
     companion object {
         fun fromId(raw: String?): ByokProvider =
@@ -78,8 +84,8 @@ data class ByokAiConfig(
 
 sealed interface ByokEndpointValidation {
     data class Valid(val normalizedBaseUrl: String, val isLoopback: Boolean) : ByokEndpointValidation
-    data class Invalid(val reasonEn: String, val reasonFr: String) : ByokEndpointValidation {
-        fun message(lang: AppLanguage): String = if (lang == AppLanguage.EN) reasonEn else reasonFr
+    data class Invalid(@StringRes val reasonResId: Int) : ByokEndpointValidation {
+        fun message(lang: AppLanguage): String = AppResourceStrings.getString(lang, reasonResId)
     }
 }
 
@@ -113,7 +119,7 @@ data class ParsedCoachReply(
  */
 data class CoachDailyContext(
     val dateIso: String,
-    val locale: AppLanguage = AppLanguage.FR,
+    val locale: AppLanguage = AppLanguage.EN,
     val tcaNeutralMode: Boolean,
     val targetKcal: Int,
     val targetProteinG: Int,
@@ -292,7 +298,7 @@ interface NutritionAiEngine {
     suspend fun parseMeal(
         description: String,
         photo: Bitmap?,
-        lang: AppLanguage = AppLanguage.FR,
+        lang: AppLanguage = AppLanguage.EN,
         neutralMode: Boolean = false
     ): ParsedMealEstimate
 
@@ -305,6 +311,6 @@ interface NutritionAiEngine {
 
     suspend fun testConnection(
         config: ByokAiConfig,
-        lang: AppLanguage = AppLanguage.FR
+        lang: AppLanguage = AppLanguage.EN
     ): ByokConnectionTestResult
 }

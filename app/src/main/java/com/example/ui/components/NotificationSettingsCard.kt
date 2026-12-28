@@ -60,7 +60,6 @@ fun NotificationSettingsCard(
     modifier: Modifier = Modifier
 ) {
     val s = LocalAppStrings.current
-    val isEn = s.lang == AppLanguage.EN
     val context = LocalContext.current
 
     fun toggleWithPermission(enable: Boolean, transform: (NotificationPreferences) -> NotificationPreferences) {
@@ -94,17 +93,16 @@ fun NotificationSettingsCard(
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = if (isEn) "Notifications & gentle reminders" else "Notifications & rappels doux",
+                    text = s.notifCardTitle,
                     style = MaterialTheme.typography.titleMedium
                 )
             }
 
             Text(
-                text = if (isEn) {
-                    "Opt-in only, zero guilt, automatic quiet hours (${formatHour(prefs.quietHoursStart, true)} – ${formatHour(prefs.quietHoursEnd, true)})."
-                } else {
-                    "Sur choix uniquement, sans culpabilisation, heures silencieuses automatiques (${formatHour(prefs.quietHoursStart, false)} – ${formatHour(prefs.quietHoursEnd, false)})."
-                },
+                text = s.notifCardSubtitle(
+                    formatHour(prefs.quietHoursStart, s.lang),
+                    formatHour(prefs.quietHoursEnd, s.lang)
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -130,11 +128,7 @@ fun NotificationSettingsCard(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = if (isEn) {
-                                    "Android notification permission is off."
-                                } else {
-                                    "L'autorisation de notifications Android est désactivée."
-                                },
+                                text = s.notifPermissionOff,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -146,7 +140,7 @@ fun NotificationSettingsCard(
                                     .height(48.dp)
                                     .testTag("notif_request_permission_btn")
                             ) {
-                                Text(if (isEn) "Allow" else "Autoriser")
+                                Text(s.notifAllowBtn)
                             }
                             TextButton(
                                 onClick = {
@@ -157,7 +151,7 @@ fun NotificationSettingsCard(
                                 },
                                 modifier = Modifier.height(48.dp)
                             ) {
-                                Text(if (isEn) "Android settings" else "Paramètres Android")
+                                Text(s.notifAndroidSettingsBtn)
                             }
                         }
                     }
@@ -166,12 +160,8 @@ fun NotificationSettingsCard(
 
             // P0 — Sync & offline drafts
             NotificationToggleRow(
-                title = if (isEn) "Sync & offline meal drafts" else "Synchro & brouillons hors ligne",
-                subtitle = if (isEn) {
-                    "Alerts if Health Connect pauses (>48h) or when queued offline meals can be estimated."
-                } else {
-                    "Alerte si Health Connect est en pause (>48 h) ou quand vos brouillons repas sont prêts."
-                },
+                title = s.notifSyncDraftsTitle,
+                subtitle = s.notifSyncDraftsSubtitle,
                 checked = prefs.syncAndDraftsEnabled,
                 onCheckedChange = { enabled ->
                     toggleWithPermission(enabled) { it.copy(syncAndDraftsEnabled = enabled) }
@@ -183,12 +173,8 @@ fun NotificationSettingsCard(
 
             // P1 — IF-THEN rule reminder
             NotificationToggleRow(
-                title = if (isEn) "IF-THEN habit cue" else "Rappel de votre règle SI-ALORS",
-                subtitle = if (isEn) {
-                    "One calm cue at your chosen time (auto-pauses after 7 ignored days)."
-                } else {
-                    "Un repère discret à l'heure choisie (pause auto après 7 j sans ouverture)."
-                },
+                title = s.notifIfThenTitle,
+                subtitle = s.notifIfThenSubtitle,
                 checked = prefs.ifThenEnabled,
                 onCheckedChange = { enabled ->
                     toggleWithPermission(enabled) { it.copy(ifThenEnabled = enabled) }
@@ -199,7 +185,7 @@ fun NotificationSettingsCard(
                 HourSelectorRow(
                     hours = listOf(12, 17, 19, 20),
                     selectedHour = prefs.ifThenHour,
-                    isEn = isEn,
+                    lang = s.lang,
                     tagPrefix = "notif_ifthen_hour",
                     onSelect = { h -> onUpdatePreferences { it.copy(ifThenHour = h) } }
                 )
@@ -209,12 +195,8 @@ fun NotificationSettingsCard(
 
             // P1 — Evening gentle check-in
             NotificationToggleRow(
-                title = if (isEn) "Quick evening check-in" else "Point rapide du soir",
-                subtitle = if (isEn) {
-                    "Only sent if nothing was logged today — 30 seconds, zero pressure."
-                } else {
-                    "Envoyé uniquement si la journée est vide — 30 s, sans pression."
-                },
+                title = s.notifCheckinTitle,
+                subtitle = s.notifCheckinSubtitle,
                 checked = prefs.dailyCheckInEnabled,
                 onCheckedChange = { enabled ->
                     toggleWithPermission(enabled) { it.copy(dailyCheckInEnabled = enabled) }
@@ -225,7 +207,7 @@ fun NotificationSettingsCard(
                 HourSelectorRow(
                     hours = listOf(19, 20, 21),
                     selectedHour = prefs.dailyCheckInHour,
-                    isEn = isEn,
+                    lang = s.lang,
                     tagPrefix = "notif_checkin_hour",
                     onSelect = { h -> onUpdatePreferences { it.copy(dailyCheckInHour = h) } }
                 )
@@ -235,14 +217,8 @@ fun NotificationSettingsCard(
 
             // P1 — Adaptive 14-day TDEE recalibration (blocked in TCA Neutral Wellness Mode)
             NotificationToggleRow(
-                title = if (isEn) "14-day adaptive trend" else "Recalibrage tendance 14 j",
-                subtitle = if (neutralMode) {
-                    if (isEn) "Automatically disabled in neutral wellness mode."
-                    else "Désactivé automatiquement en mode bien-être neutre (TCA)."
-                } else {
-                    if (isEn) "Notifies (max once per 14 days) when your estimated budget can adjust."
-                    else "Prévient (max 1 fois / 14 j) lorsque votre budget estimé peut s'ajuster."
-                },
+                title = s.notifAdaptiveTitle,
+                subtitle = if (neutralMode) s.notifAdaptiveNeutralSubtitle else s.notifAdaptiveSubtitle,
                 checked = if (neutralMode) false else prefs.adaptiveTrendEnabled,
                 enabled = !neutralMode,
                 onCheckedChange = { enabled ->
@@ -255,12 +231,8 @@ fun NotificationSettingsCard(
 
             // P2 — Gentle afternoon hydration pause
             NotificationToggleRow(
-                title = if (isEn) "Gentle hydration pause" else "Pause hydratation douce",
-                subtitle = if (isEn) {
-                    "Only if water is below 40% of your target, with a 1-tap +250 ml action."
-                } else {
-                    "Uniquement si < 40 % de votre repère d'eau, avec action rapide +250 ml."
-                },
+                title = s.notifHydrationTitle,
+                subtitle = s.notifHydrationSubtitle,
                 checked = prefs.hydrationEnabled,
                 onCheckedChange = { enabled ->
                     toggleWithPermission(enabled) { it.copy(hydrationEnabled = enabled) }
@@ -271,7 +243,7 @@ fun NotificationSettingsCard(
                 HourSelectorRow(
                     hours = listOf(11, 15, 16),
                     selectedHour = prefs.hydrationHour,
-                    isEn = isEn,
+                    lang = s.lang,
                     tagPrefix = "notif_hydration_hour",
                     onSelect = { h -> onUpdatePreferences { it.copy(hydrationHour = h) } }
                 )
@@ -281,12 +253,8 @@ fun NotificationSettingsCard(
 
             // P2 — Weekly gentle review & AI Coach
             NotificationToggleRow(
-                title = if (isEn) "Weekly review & AI Coach" else "Bilan hebdo & Coach IA",
-                subtitle = if (isEn) {
-                    "Sunday at 6:00 PM when you logged at least 2 days during the week."
-                } else {
-                    "Le dimanche à 18h si vous avez suivi au moins 2 jours dans la semaine."
-                },
+                title = s.notifWeeklyTitle,
+                subtitle = s.notifWeeklySubtitle,
                 checked = prefs.weeklyReviewEnabled,
                 onCheckedChange = { enabled ->
                     toggleWithPermission(enabled) { it.copy(weeklyReviewEnabled = enabled) }
@@ -340,7 +308,7 @@ private fun NotificationToggleRow(
 private fun HourSelectorRow(
     hours: List<Int>,
     selectedHour: Int,
-    isEn: Boolean,
+    lang: AppLanguage,
     tagPrefix: String,
     onSelect: (Int) -> Unit
 ) {
@@ -354,7 +322,7 @@ private fun HourSelectorRow(
                 onClick = { onSelect(hour) },
                 label = {
                     Text(
-                        text = formatHour(hour, isEn),
+                        text = formatHour(hour, lang),
                         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         maxLines = 1,
                         softWrap = false
@@ -366,16 +334,18 @@ private fun HourSelectorRow(
     }
 }
 
-private fun formatHour(hour24: Int, isEn: Boolean): String = if (isEn) {
-    val h12 = when {
-        hour24 == 0 -> 12
-        hour24 > 12 -> hour24 - 12
-        else -> hour24
+private fun formatHour(hour24: Int, lang: AppLanguage): String = when (lang) {
+    AppLanguage.EN -> {
+        val h12 = when {
+            hour24 == 0 -> 12
+            hour24 > 12 -> hour24 - 12
+            else -> hour24
+        }
+        val suffix = if (hour24 >= 12) "PM" else "AM"
+        "$h12 $suffix"
     }
-    val suffix = if (hour24 >= 12) "PM" else "AM"
-    "$h12 $suffix"
-} else {
-    "${hour24}h00"
+    AppLanguage.FR -> "${hour24}h00"
+    AppLanguage.ES -> "${hour24.toString().padStart(2, '0')}:00"
 }
 
 /**
@@ -396,7 +366,6 @@ fun InAppNotificationBanners(
     modifier: Modifier = Modifier
 ) {
     val s = LocalAppStrings.current
-    val isEn = s.lang == AppLanguage.EN
 
     Column(
         modifier = modifier
@@ -444,7 +413,7 @@ fun InAppNotificationBanners(
                             .height(48.dp)
                             .testTag("inapp_hc_paused_action")
                     ) {
-                        Text(if (isEn) "Open Health Connect" else "Ouvrir Health Connect")
+                        Text(s.notifBannerOpenHc)
                     }
                 }
             }
@@ -498,13 +467,13 @@ fun InAppNotificationBanners(
                                     .height(48.dp)
                                     .testTag("inapp_adaptive_open_btn")
                             ) {
-                                Text(if (isEn) "Review budget" else "Voir l'ajustement")
+                                Text(s.notifBannerReviewBudget)
                             }
                             TextButton(
                                 onClick = onSnoozeAdaptive,
                                 modifier = Modifier.height(48.dp)
                             ) {
-                                Text(if (isEn) "Later" else "Plus tard")
+                                Text(s.notifBannerLater)
                             }
                         }
                     }
@@ -554,7 +523,7 @@ fun InAppNotificationBanners(
                                 .testTag("inapp_backup_export_btn")
                         ) {
                             Spacer(modifier = Modifier.width(2.dp))
-                            Text(if (isEn) "Export copy" else "Exporter une copie")
+                            Text(s.notifBannerExportCopy)
                         }
                         TextButton(
                             onClick = onSnoozeBackup,
@@ -562,7 +531,7 @@ fun InAppNotificationBanners(
                                 .height(48.dp)
                                 .testTag("inapp_backup_later_btn")
                         ) {
-                            Text(if (isEn) "Later" else "Plus tard")
+                            Text(s.notifBannerLater)
                         }
                     }
                 }

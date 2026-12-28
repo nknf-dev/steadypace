@@ -191,7 +191,7 @@ fun EnergyDeficitSliderCard(
     val effectiveDeficit = (adaptive.estimatedTdeeKcal - previewTargetKcal).coerceAtLeast(0)
     val weeklyLoss = ScientificEngine.estimatedWeeklyLossKg(effectiveDeficit)
     val accent = difficultyAccentColor(difficulty)
-    val kcalUnit = if (s.lang == AppLanguage.EN) "kcal/day" else "kcal/j"
+    val kcalUnit = s.kcalPerDayLong
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -296,7 +296,7 @@ fun EnergyDeficitSliderCard(
                 Text("-900", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
-            val colonSep = if (s.lang == AppLanguage.EN) ": " else " : "
+            val colonSep = s.colonSeparator
             Text(
                 text = difficulty.shortHint(s.lang) +
                     if (effectiveDeficit < steppedDeficit) " (${s.safetyFloorAppliedShort}$colonSep$previewTargetKcal\u00A0$kcalUnit)" else "",

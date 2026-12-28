@@ -37,6 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -44,6 +45,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.ai.ByokAiConfig
 import com.example.data.ai.ByokProvider
@@ -83,7 +88,7 @@ import com.example.ui.components.SamsungHealthCard
  * - Local Data & Export (JSON / CSV + reinforced 2-step Delete confirmation)
  * - SteadyPace Medical Notice
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     uiState: EquilibreUiState,
@@ -125,7 +130,6 @@ fun ProfileScreen(
 ) {
     val profile = uiState.profile ?: return
     val s = LocalAppStrings.current
-    val isEn = s.lang == AppLanguage.EN
     val context = LocalContext.current
     // 0 = closed, 1 = backup reminder step, 2 = keyword confirmation step
     var deleteStep by remember { mutableIntStateOf(0) }
@@ -199,14 +203,26 @@ fun ProfileScreen(
                         Icon(Icons.Rounded.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text(s.languageCardTitle, style = MaterialTheme.typography.titleMedium)
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppLanguage.entries.forEach { langOption ->
-                            FilterChip(
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        AppLanguage.entries.forEachIndexed { idx, langOption ->
+                            SegmentedButton(
                                 selected = profile.appLanguage == langOption,
                                 onClick = { onSetAppLanguage(langOption) },
-                                label = { Text(langOption.nativeLabel) },
-                                modifier = Modifier.testTag("lang_chip_${langOption.code}")
-                            )
+                                shape = SegmentedButtonDefaults.itemShape(
+                                    index = idx,
+                                    count = AppLanguage.entries.size
+                                ),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("lang_chip_${langOption.code}")
+                            ) {
+                                Text(
+                                    text = langOption.nativeLabel,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                     Text(
@@ -360,9 +376,10 @@ fun ProfileScreen(
                         Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (isEn) "Import local JSON backup (SAF)" else "Importer une sauvegarde JSON locale (SAF)",
+                            text = s.importJsonSafBtn,
                             maxLines = 1,
-                            softWrap = false
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -583,24 +600,20 @@ fun ProfileScreen(
         AlertDialog(
             onDismissRequest = onDismissImportPreview,
             title = {
-                Text(if (isEn) "Restore local JSON backup" else "Restaurer une sauvegarde JSON")
+                Text(s.restoreBackupTitle)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = if (isEn) {
-                            "Backup detected: ${preview.meals.size} meal(s), ${preview.weights.size} weigh-in(s), ${preview.waists.size} waist entry(ies), ${preview.dailyLogs.size} daily log(s)."
-                        } else {
-                            "Sauvegarde détectée : ${preview.meals.size} repas, ${preview.weights.size} pesée(s), ${preview.waists.size} tour(s) de taille, ${preview.dailyLogs.size} journal(aux)."
-                        },
+                        text = s.restoreBackupSummary(
+                            preview.meals.size,
+                            preview.weights.size,
+                            preview.dailyLogs.size
+                        ),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
-                        text = if (isEn) {
-                            "Choose Merge to keep your current entries and add missing ones, or Replace to restore the exact snapshot."
-                        } else {
-                            "Choisissez Fusionner pour conserver votre historique actuel et ajouter les éléments manquants, ou Remplacer pour restaurer exactement la sauvegarde."
-                        },
+                        text = s.restoreBackupHint,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -611,7 +624,7 @@ fun ProfileScreen(
                     onClick = { onConfirmImportBackup(false) },
                     modifier = Modifier.testTag("confirm_import_merge_button")
                 ) {
-                    Text(if (isEn) "Merge" else "Fusionner")
+                    Text(s.restoreMergeBtn)
                 }
             },
             dismissButton = {
@@ -622,7 +635,7 @@ fun ProfileScreen(
                         modifier = Modifier.testTag("confirm_import_replace_button")
                     ) {
                         Text(
-                            text = if (isEn) "Replace" else "Remplacer",
+                            text = s.restoreReplaceBtn,
                             color = MaterialTheme.colorScheme.error
                         )
                     }
