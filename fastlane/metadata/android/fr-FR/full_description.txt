@@ -1,0 +1,10 @@
+SteadyPace est un compagnon de suivi alimentaire et de poids conçu pour être calme, scientifique (EBM) et 100 % respectueux de votre vie privée.
+
+Fonctionnalités clés :
+• 100 % local et hors-ligne par défaut : vos repas, pesées et journaux restent exclusivement sur votre appareil (base SQLite Room), sans compte cloud, sans publicité et sans tracker.
+• Base nutritionnelle ouverte : recherche intégrée sur la table française CIQUAL (ANSES) et recherche en ligne / scan code-barres FOSS (Intent ZXing / Binary Eye) via Open Food Facts.
+• Science mesurable et sans culpabilité : courbe de poids lissée par moyenne mobile exponentielle (EMA) pour ignorer les variations hydriques quotidiennes, calcul de dépense énergétique (TDEE) adaptatif et repères protéines/fibres.
+• Mode Bien-être Neutre (anti-TCA) : masque les chiffres de calories et de poids pour se concentrer uniquement sur la régularité des repas, l'hydratation, le sommeil et le mouvement doux.
+• Coach EBM 100 % local + IA BYOK optionnelle : le moteur de coaching local fonctionne entièrement hors-ligne. Si vous le souhaitez, vous pouvez activer l'option BYOK (désactivée par défaut) pour connecter votre propre clé API (Gemini REST, API compatible OpenAI) ou un serveur local Ollama.
+• Health Connect (AOSP) : synchronisation optionnelle des pas, séances et pesées sans SDK propriétaire.
+• Export et sauvegarde : export JSON/CSV et import local via le sélecteur de fichiers Android (SAF).

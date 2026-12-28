@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">SteadyPace: Gentle Meal Coach</string>
+    <string name="shortcut_scan_short">Scan / Aliment</string>
+    <string name="shortcut_scan_long">Scanner un code-barres ou chercher un aliment</string>
+    <string name="shortcut_meal_short">Repas rapide</string>
+    <string name="shortcut_meal_long">Saisie rapide d\'un repas</string>
+    <string name="shortcut_coach_short">Coach IA</string>
+    <string name="shortcut_coach_long">Ouvrir le Coach IA SteadyPace</string>
+    <string name="widget_summary_description">Tendance 7 jours (pas, poids ou sommeil en mode neutre) et ajout rapide de repas</string>
+</resources>

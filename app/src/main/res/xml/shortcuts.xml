@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_scan_food"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutShortLabel="@string/shortcut_scan_short"
+        android:shortcutLongLabel="@string/shortcut_scan_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="steadypace://meals/scan"
+            android:targetPackage="com.aistudio.equilibre.m7k2vr"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_quick_meal"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_meal"
+        android:shortcutShortLabel="@string/shortcut_meal_short"
+        android:shortcutLongLabel="@string/shortcut_meal_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="steadypace://meals/quick-add"
+            android:targetPackage="com.aistudio.equilibre.m7k2vr"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_ai_coach"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_coach"
+        android:shortcutShortLabel="@string/shortcut_coach_short"
+        android:shortcutLongLabel="@string/shortcut_coach_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="steadypace://coach"
+            android:targetPackage="com.aistudio.equilibre.m7k2vr"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+</shortcuts>

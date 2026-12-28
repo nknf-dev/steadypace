@@ -1,0 +1,19 @@
+SPDX-License-Identifier: GPL-3.0-or-later
+
+SteadyPace: Gentle Meal Coach
+Copyright (C) 2026 SteadyPace Contributors
+
+This application is free software licensed under the GNU General Public License,
+version 3 or (at your option) any later version, as published by the Free Software
+Foundation.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+Official full license text:
+https://www.gnu.org/licenses/gpl-3.0.txt
+
+Before submitting to F-Droid (fdroiddata), replace this summary file with the
+official verbatim GNU GPL v3.0 text by running:
+  curl -fsSL https://www.gnu.org/licenses/gpl-3.0.txt -o LICENSE

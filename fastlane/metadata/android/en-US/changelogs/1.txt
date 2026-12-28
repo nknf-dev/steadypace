@@ -1,0 +1,5 @@
+Version 1.0 (100% FOSS / F-Droid):
+- Completely removed proprietary dependencies (zero Firebase, zero Google Play Services, zero trackers).
+- 100% on-device Local EBM Coach enabled by default, with full Neutral Wellness Mode support.
+- Optional BYOK AI client (disabled by default) over OkHttp supporting Gemini REST, OpenAI-compatible endpoints, and local Ollama.
+- Bundled CIQUAL (ANSES) dataset, Open Food Facts search, FOSS ZXing Intent barcode scanner, and Health Connect support.

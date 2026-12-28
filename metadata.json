@@ -1,0 +1,6 @@
+{
+  "name": "SteadyPace: Gentle Meal Coach",
+  "description": "Evidence-based weight and meal coach with adaptive TDEE, EMA smoothing, Gemini meal & chat assistance, Health Connect sync, and local-first storage (FR/EN).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
