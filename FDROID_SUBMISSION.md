@@ -35,7 +35,7 @@ This document summarizes the F-Droid compliance architecture of **SteadyPace: Ge
 - Local-only food autocomplete (zero keystroke transmission) plus explicit offline-only food search toggle and complete local erasure (including `meal_photos`, Coil disk cache, exports, and CIQUAL metadata).
 - Internal notification intent guard with app-private 256-bit token, sanitized `ACTION_SEND` text input (2,000-char cap), redacted logs, and `Log.v`/`d`/`i` stripped via R8.
 - Unused `foojay-resolver-convention` plugin removed from `settings.gradle.kts`.
-- Trilingual Fastlane metadata (`en-US`, `fr-FR`, `es-ES`) validated by automated unit tests (`FossComplianceTest`).
+- Trilingual Fastlane metadata (`en-US`, `fr-FR`, `es-ES`) validated by automated unit tests (`FossComplianceTest`), plus 6 phone screenshots (`1.png`–`6.png`) and a 512×512 PNG `icon.png` under `fastlane/metadata/android/en-US/images/` (with `.gitkeep` placeholders and empty `fr-FR`/`es-ES` `images/` folders removed for clean F-Droid fallback).
 - `.build-outputs/`, `debug.keystore.base64`, `*.jks`, and `*.keystore` added to `.gitignore`; CI workflow generates an ephemeral debug keystore and verifies `:app:assembleRelease`.
 
 ## 4. Final Upstream Git Actions Before Tagging `v1.0` & Opening F-Droid RFP
@@ -43,13 +43,10 @@ This document summarizes the F-Droid compliance architecture of **SteadyPace: Ge
 Perform these final steps on your public Git repository before creating the `v1.0` tag:
 
 1. **Remove local workspace & keystore files from upstream Git history/tracking**:
-   - Untrack and remove `debug.keystore.base64` (`git rm --cached debug.keystore.base64 && rm -f debug.keystore.base64`) and remove `metadata.json` from the public Git repository.
+   - Untrack and remove `debug.keystore.base64` (`git rm --cached debug.keystore.base64 && rm -f debug.keystore.base64`) and remove `metadata.json` from the public Git repository if present.
 2. **Verify F-Droid buildserver toolchain support**:
    - Confirm that F-Droid's Debian buildserver supports Android SDK 37 / AGP 9.1.1 / Kotlin 2.4.21 / Gradle 9.3.1 (or align with the latest F-Droid buildserver-supported toolchain if needed).
-3. **Add store screenshots & 512×512 PNG icon**:
-   - Capture real phone screenshots into `fastlane/metadata/android/{en-US,fr-FR,es-ES}/images/phoneScreenshots/` (`1.png`, `2.png`, ...) and remove the `.gitkeep` placeholders.
-   - Add a 512×512 PNG `icon.png` in `fastlane/metadata/android/{en-US,fr-FR,es-ES}/images/`.
-4. **Verify clean release build and tag**:
+3. **Verify clean release build and tag**:
 
 ```bash
 ./gradlew :app:testDebugUnitTest :app:assembleRelease
