@@ -98,4 +98,29 @@ class FossComplianceTest {
                 }
             }
     }
+
+    @Test
+    fun staticShortcuts_targetPackageMatchesBuildConfigApplicationId() {
+        val shortcutsFile = File(repoRoot(), "app/src/main/res/xml/shortcuts.xml")
+        assertTrue("shortcuts.xml must exist", shortcutsFile.exists())
+        val xml = shortcutsFile.readText()
+        val matches = Regex("""android:targetPackage="([^"]+)"""").findAll(xml).toList()
+        assertTrue("Expected at least 3 static shortcut <intent> targetPackage attributes", matches.size >= 3)
+        matches.forEach { match ->
+            val pkg = match.groupValues[1]
+            assertTrue(
+                "Shortcut targetPackage '$pkg' must match BuildConfig.APPLICATION_ID ('${BuildConfig.APPLICATION_ID}')",
+                pkg == BuildConfig.APPLICATION_ID
+            )
+        }
+    }
+
+    @Test
+    fun gradleWrapper_pinsDistributionSha256Sum() {
+        val wrapperProps = File(repoRoot(), "gradle/wrapper/gradle-wrapper.properties")
+        assertTrue("gradle-wrapper.properties must exist", wrapperProps.exists())
+        val content = wrapperProps.readText()
+        val shaMatch = Regex("""(?m)^distributionSha256Sum=([0-9a-fA-F]{64})$""").find(content)
+        assertTrue("gradle-wrapper.properties must pin a 64-hex distributionSha256Sum", shaMatch != null)
+    }
 }

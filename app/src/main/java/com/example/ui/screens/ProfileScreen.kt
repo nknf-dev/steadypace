@@ -126,7 +126,8 @@ fun ProfileScreen(
     onUpdateByokModel: (String) -> Unit = {},
     onUpdateByokApiKey: (String) -> Unit = {},
     onClearByokApiKey: () -> Unit = {},
-    onTestByokConnection: () -> Unit = {}
+    onTestByokConnection: () -> Unit = {},
+    onAcceptByokCloudConsent: () -> Unit = {}
 ) {
     val profile = uiState.profile ?: return
     val s = LocalAppStrings.current
@@ -305,6 +306,7 @@ fun ProfileScreen(
                 onUpdateApiKey = onUpdateByokApiKey,
                 onClearApiKey = onClearByokApiKey,
                 onTestConnection = onTestByokConnection,
+                onAcceptCloudConsent = onAcceptByokCloudConsent,
                 modifier = Modifier.widthIn(max = 680.dp)
             )
         }

@@ -712,6 +712,15 @@ class AppStrings(
     val vmPrefsSaved: String get() = str(R.string.vm_prefs_saved)
     val vmHcBackfillDone: String get() = str(R.string.vm_hc_backfill_done)
     val vmNotifOffBanner: String get() = str(R.string.vm_notif_off_banner)
+    val offOfflineOnlyChip: String get() = str(R.string.off_offline_only_chip)
+    val offOfflineOnlyHint: String get() = str(R.string.off_offline_only_hint)
+    val offOnlineTapHint: String get() = str(R.string.off_online_tap_hint)
+    val byokCloudConsentTitle: String get() = str(R.string.byok_cloud_consent_title)
+    fun byokCloudConsentBody(providerLabel: String): String = str(R.string.byok_cloud_consent_body, providerLabel)
+    val byokCloudConsentAccept: String get() = str(R.string.byok_cloud_consent_accept)
+    val vmSharedTextLoaded: String get() = str(R.string.vm_shared_text_loaded)
+    val vmOfflineFoodModeEnabled: String get() = str(R.string.vm_offline_food_mode_enabled)
+    val vmOfflineFoodModeDisabled: String get() = str(R.string.vm_offline_food_mode_disabled)
 }
 
 fun stringsFor(lang: AppLanguage, context: Context? = null): AppStrings =

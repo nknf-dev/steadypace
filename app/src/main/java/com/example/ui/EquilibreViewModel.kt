@@ -2,6 +2,7 @@ package com.example.ui
 
 import android.app.Application
 import android.content.ContentResolver
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
@@ -10,6 +11,8 @@ import android.os.Build
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import coil.Coil
+import java.io.File
 import com.example.data.ai.AiQuotaExceededException
 import com.example.data.ai.AiRemoteHttpException
 import com.example.data.ai.ByokAiConfig
@@ -386,6 +389,11 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val notificationStore = NotificationPreferencesStore(application)
     private val hcPrefs = HealthConnectPreferencesStore(application)
+    private val privacyPrefs = application.getSharedPreferences(PRIVACY_PREFS_NAME, Context.MODE_PRIVATE)
+    private val _offlineFoodSearchOnly = MutableStateFlow(
+        privacyPrefs.getBoolean(KEY_OFFLINE_FOOD_SEARCH_ONLY, false)
+    )
+    val offlineFoodSearchOnly: StateFlow<Boolean> = _offlineFoodSearchOnly.asStateFlow()
     val notificationPrefs: StateFlow<NotificationPreferences> = notificationStore.preferences
     private val _inAppSnoozeTick = MutableStateFlow(0L)
 
@@ -747,9 +755,10 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun queueSharedTextForCoach(sharedText: String) {
-        val cleaned = sharedText.trim().take(900)
+        val cleaned = sharedText.trim().take(2000)
         if (cleaned.isEmpty()) return
         _pendingCoachPrompt.value = activeStrings().vmSharedRecipePrompt(cleaned)
+        _statusBanner.value = activeStrings().vmSharedTextLoaded
     }
 
     fun consumePendingCoachPrompt() {
@@ -1277,7 +1286,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                 }
             } catch (e: SecurityException) {
-                Log.w(TAG, "Health Connect permission missing during sync", e)
+                Log.w(TAG, "Health Connect permission missing during sync")
                 notificationStore.recordHealthConnectFailure(System.currentTimeMillis())
                 val errStrings = activeStrings()
                 _healthConnectState.value = _healthConnectState.value.copy(
@@ -1287,7 +1296,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                     lastSyncError = errStrings.hcErrorPermissionsMissing
                 )
             } catch (e: HealthConnectException) {
-                Log.w(TAG, "Health Connect sync error: ${e.code}", e)
+                Log.w(TAG, "Health Connect sync error code=${e.code}")
                 if (e.code == HealthConnectErrorCode.PERMISSIONS_MISSING) {
                     notificationStore.recordHealthConnectFailure(System.currentTimeMillis())
                 }
@@ -1304,7 +1313,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Health Connect sync failed", e)
+                Log.e(TAG, "Health Connect sync failed (${e::class.java.simpleName})")
                 val errStrings = activeStrings()
                 _healthConnectState.value = _healthConnectState.value.copy(
                     isSyncing = false,
@@ -1327,6 +1336,23 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
     fun selectByokProvider(provider: ByokProvider) {
         byokStore.selectProvider(provider)
         _byokTestState.value = ByokTestUiState.Idle
+    }
+
+    fun acceptByokCloudConsent() {
+        byokStore.update { it.copy(cloudConsentAccepted = true) }
+    }
+
+    fun setOfflineFoodSearchOnly(enabled: Boolean) {
+        privacyPrefs.edit().putBoolean(KEY_OFFLINE_FOOD_SEARCH_ONLY, enabled).apply()
+        _offlineFoodSearchOnly.value = enabled
+        if (enabled) {
+            onlineSearchJob?.cancel()
+        }
+        _statusBanner.value = if (enabled) {
+            activeStrings().vmOfflineFoodModeEnabled
+        } else {
+            activeStrings().vmOfflineFoodModeDisabled
+        }
     }
 
     fun clearByokApiKey() {
@@ -1384,12 +1410,13 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (e: ByokNotConfiguredException) {
                 _mealParseState.value = MealParseUiState.Error(e.message ?: s.vmByokNotConfigured)
             } catch (e: TimeoutCancellationException) {
-                Log.w(TAG, "BYOK meal parse timed out", e)
+                Log.w(TAG, "BYOK meal parse timed out")
                 _mealParseState.value = MealParseUiState.Error(s.vmAiTimeout)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "BYOK meal parse failed", e)
+                val statusTag = (e as? AiRemoteHttpException)?.statusCode?.let { " http=$it" }.orEmpty()
+                Log.w(TAG, "BYOK meal parse failed (${e::class.java.simpleName}$statusTag)")
                 _mealParseState.value = MealParseUiState.Error(e.localizedMessage ?: s.vmAiMealFailed)
             }
         }
@@ -1399,6 +1426,11 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
         _mealParseState.value = MealParseUiState.Idle
     }
 
+    /**
+     * Privacy-first local-only autocomplete: live keystrokes search strictly the bundled CIQUAL
+     * table and local Room cache without transmitting queries over the network.
+     * Online Open Food Facts requests run only on explicit Search tap (when offline-only mode is off).
+     */
     fun fetchFoodAutocomplete(query: String) {
         val cleaned = query.trim()
         autocompleteJob?.cancel()
@@ -1409,26 +1441,13 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
         }
         autocompleteJob = viewModelScope.launch {
             _isAutocompleteLoading.value = true
-            var localMatches: List<OpenFoodFactsProduct> = emptyList()
             try {
                 repository.ensureCiqualSeeded(getApplication())
-                localMatches = repository.searchLocalFoodCatalog(cleaned, limit = 8)
-                if (localMatches.isNotEmpty()) {
-                    _autocompleteSuggestions.value = localMatches
-                }
-                val isBarcodeInput = cleaned.length in 8..14 && cleaned.all { it.isDigit() }
-                if (isBarcodeInput && (localMatches.isNotEmpty() || !BarcodeValidator.isValid(cleaned))) {
-                    return@launch
-                }
-                val lang = activeLanguage()
-                val remoteSuggestions = OpenFoodFactsService.searchProducts(cleaned, pageSize = 8, lang = lang)
-                if (remoteSuggestions.isNotEmpty()) {
-                    repository.cacheOpenFoodFactsProducts(remoteSuggestions)
-                }
+                val localMatches = repository.searchLocalFoodCatalog(cleaned, limit = 8)
                 val frequentMeals = repository.getTopLoggedMealFrequencies(limit = 50)
                 _autocompleteSuggestions.value = mergeAndRankFoodCatalogResults(
                     local = localMatches,
-                    remote = remoteSuggestions,
+                    remote = emptyList(),
                     query = cleaned,
                     limit = 8,
                     frequentNormalizedNames = frequentMeals
@@ -1436,8 +1455,8 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Autocomplete network fallback to local Room catalog: ${e.message}")
-                _autocompleteSuggestions.value = localMatches
+                Log.w(TAG, "Local food autocomplete error (${e::class.java.simpleName})")
+                _autocompleteSuggestions.value = emptyList()
             } finally {
                 _isAutocompleteLoading.value = false
             }
@@ -1524,6 +1543,22 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                     return@launch
                 }
 
+                if (_offlineFoodSearchOnly.value) {
+                    _barcodeLookupState.value = BarcodeLookupUiState.OfflineNotInRoom(
+                        code = cleanCode,
+                        reason = strings.offOfflineOnlyHint
+                    )
+                    _onlineFoodState.value = OnlineFoodSearchState(
+                        query = cleanCode,
+                        isLoading = false,
+                        items = emptyList(),
+                        hasSearched = true,
+                        errorMessage = null,
+                        isOfflineFallback = true
+                    )
+                    return@launch
+                }
+
                 val remote = OpenFoodFactsService.fetchByBarcode(cleanCode, lang = lang)
                 if (remote.isNotEmpty()) {
                     val found = remote.first()
@@ -1552,7 +1587,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Barcode lookup network failure for $cleanCode: ${e.message}")
+                Log.w(TAG, "Barcode lookup network failure (${e::class.java.simpleName})")
                 val reason = e.localizedMessage ?: strings.vmNetworkUnreachable
                 val isNetworkIssue = e is OpenFoodFactsNetworkException || e is IOException || e is TimeoutCancellationException
                 if (isNetworkIssue) {
@@ -1607,6 +1642,26 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
             try {
                 repository.ensureCiqualSeeded(getApplication())
                 localMatches = repository.searchLocalFoodCatalog(cleaned, limit = 20)
+                if (_offlineFoodSearchOnly.value) {
+                    val frequentMeals = repository.getTopLoggedMealFrequencies(limit = 50)
+                    val rankedLocal = mergeAndRankFoodCatalogResults(
+                        local = localMatches,
+                        remote = emptyList(),
+                        query = cleaned,
+                        limit = 25,
+                        frequentNormalizedNames = frequentMeals
+                    )
+                    _onlineFoodState.value = OnlineFoodSearchState(
+                        query = cleaned,
+                        isLoading = false,
+                        items = rankedLocal,
+                        hasSearched = true,
+                        errorMessage = null,
+                        isOfflineFallback = true
+                    )
+                    return@launch
+                }
+
                 if (localMatches.isNotEmpty()) {
                     // Instant local display while remote Open Food Facts loads
                     _onlineFoodState.value = OnlineFoodSearchState(
@@ -1643,7 +1698,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Open Food Facts search failed", e)
+                Log.e(TAG, "Open Food Facts search failed (${e::class.java.simpleName})")
                 if (localMatches.isNotEmpty()) {
                     _onlineFoodState.value = OnlineFoodSearchState(
                         query = cleaned,
@@ -1752,7 +1807,8 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "BYOK coach unavailable; serving 100% local deterministic fallback", e)
+                val statusTag = (e as? AiRemoteHttpException)?.statusCode?.let { " http=$it" }.orEmpty()
+                Log.w(TAG, "BYOK coach unavailable; serving local fallback (${e::class.java.simpleName}$statusTag)")
                 val reason = when {
                     e is AiQuotaExceededException -> LocalCoachFallbackReason.QUOTA_EXCEEDED
                     e is AiRemoteHttpException && e.statusCode == 429 -> LocalCoachFallbackReason.QUOTA_EXCEEDED
@@ -1794,7 +1850,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 notificationStore.recordExportCompleted(currentEpochDay())
                 _inAppSnoozeTick.value = System.currentTimeMillis()
             } catch (e: Exception) {
-                Log.e(TAG, "Export failed", e)
+                Log.e(TAG, "Export failed (${e::class.java.simpleName})")
                 _statusBanner.value = activeStrings().vmExportFailed(e.localizedMessage)
             }
         }
@@ -1818,7 +1874,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 val kb = LocaleFormatters.format1(bytesWritten / 1024.0, lang)
                 _statusBanner.value = s.vmSafExportSaved(fmt, kb)
             } catch (e: Exception) {
-                Log.e(TAG, "SAF export failed", e)
+                Log.e(TAG, "SAF export failed (${e::class.java.simpleName})")
                 _statusBanner.value = s.vmSafSaveFailed(e.localizedMessage)
             }
         }
@@ -1835,7 +1891,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 _pendingImportPreview.value = payload
             } catch (e: Exception) {
-                Log.w(TAG, "SAF backup read failed", e)
+                Log.w(TAG, "SAF backup read failed (${e::class.java.simpleName})")
                 _statusBanner.value = activeStrings().vmSafInvalidJson(e.localizedMessage)
             }
         }
@@ -1853,7 +1909,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
                 SteadyPaceSummaryWidgetProvider.requestUpdate(getApplication())
                 _statusBanner.value = s.vmImportSuccess(importedCount)
             } catch (e: Exception) {
-                Log.e(TAG, "Room backup import failed", e)
+                Log.e(TAG, "Room backup import failed (${e::class.java.simpleName})")
                 _statusBanner.value = s.vmImportFailed(e.localizedMessage)
             }
         }
@@ -1873,20 +1929,24 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun deleteAllLocalData() {
         viewModelScope.launch {
+            val app = getApplication<Application>()
             val erasedMsg = activeStrings().vmDataErased
             withContext(Dispatchers.IO) {
-                LocalExportManager.purgeExportCache(getApplication())
+                purgeAllSensitiveLocalCaches(app)
             }
             repository.deleteAllLocalData()
             OpenFoodFactsService.clearCache()
             byokStore.clearAll()
             _byokTestState.value = ByokTestUiState.Idle
+            privacyPrefs.edit().clear().apply()
+            _offlineFoodSearchOnly.value = false
             hcPrefs.clearAll()
-            HealthConnectSyncScheduler.cancel(getApplication())
+            HealthConnectSyncScheduler.cancel(app)
             notificationStore.clearAll()
-            SteadyPaceNotificationManager.cancelAll(getApplication())
-            SteadyPaceNotificationScheduler.cancelAll(getApplication())
-            SteadyPaceSummaryWidgetProvider.requestUpdate(getApplication())
+            SteadyPaceNotificationManager.clearInternalToken(app)
+            SteadyPaceNotificationManager.cancelAll(app)
+            SteadyPaceNotificationScheduler.cancelAll(app)
+            SteadyPaceSummaryWidgetProvider.requestUpdate(app)
             _inAppSnoozeTick.value = System.currentTimeMillis()
             _coachState.value = CoachUiState()
             _mealParseState.value = MealParseUiState.Idle
@@ -1901,7 +1961,7 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
 
     private suspend fun decodeScaledBitmap(uri: Uri): Bitmap? = withContext(Dispatchers.IO) {
         if (!isAllowedPhotoUri(uri)) {
-            Log.w(TAG, "Blocked non-content URI scheme for meal photo decode: ${uri.scheme}")
+            Log.w(TAG, "Blocked non-content URI scheme for meal photo decode")
             return@withContext null
         }
         val resolver = getApplication<Application>().contentResolver
@@ -1961,4 +2021,31 @@ class EquilibreViewModel(application: Application) : AndroidViewModel(applicatio
         val waists: List<WaistEntry>,
         val logs: List<DailyLog>
     )
+
+    companion object {
+        private const val PRIVACY_PREFS_NAME = "steadypace_privacy_prefs"
+        private const val KEY_OFFLINE_FOOD_SEARCH_ONLY = "offline_food_search_only"
+        private const val CIQUAL_SEED_PREFS_NAME = "steadypace_ciqual_catalog_meta"
+
+        /**
+         * Recursively removes temporary export files, captured meal photos, Coil image caches,
+         * and CIQUAL catalog seed metadata during full local data erasure.
+         */
+        @OptIn(coil.annotation.ExperimentalCoilApi::class)
+        internal fun purgeAllSensitiveLocalCaches(context: Context) {
+            val appContext = context.applicationContext
+            LocalExportManager.purgeExportCache(appContext)
+            File(appContext.cacheDir, "meal_photos").deleteRecursively()
+            File(appContext.cacheDir, "image_cache").deleteRecursively()
+            runCatching {
+                val loader = Coil.imageLoader(appContext)
+                loader.diskCache?.clear()
+                loader.memoryCache?.clear()
+            }
+            appContext.getSharedPreferences(CIQUAL_SEED_PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .clear()
+                .apply()
+        }
+    }
 }

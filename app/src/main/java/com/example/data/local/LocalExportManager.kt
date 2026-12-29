@@ -20,7 +20,9 @@ import com.example.domain.WeightEntry
 import com.example.domain.label
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -45,7 +47,7 @@ data class ImportedBackupPayload(
 
 object LocalExportManager {
 
-    private const val MAX_IMPORT_BYTES = 10 * 1024 * 1024 // 10 MB safety cap
+    internal const val MAX_IMPORT_BYTES = 10 * 1024 * 1024 // 10 MB safety cap
 
     fun buildJsonContent(snapshot: ExportSnapshot): String {
         val lang = snapshot.profile?.appLanguage ?: AppLanguage.EN
@@ -359,13 +361,25 @@ object LocalExportManager {
         val input = context.contentResolver.openInputStream(uri)
             ?: throw IllegalStateException("Unable to open selected backup file.")
         val raw = input.use { stream ->
-            val bytes = stream.readBytes()
-            if (bytes.size > MAX_IMPORT_BYTES) {
-                throw IllegalArgumentException("Backup file exceeds 10 MB limit.")
-            }
-            bytes.toString(Charsets.UTF_8)
+            readUtf8Bounded(stream, MAX_IMPORT_BYTES)
         }
         return parseJsonBackup(raw)
+    }
+
+    internal fun readUtf8Bounded(stream: InputStream, maxBytes: Int = MAX_IMPORT_BYTES): String {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var total = 0
+        while (true) {
+            val read = stream.read(buffer)
+            if (read == -1) break
+            total += read
+            if (total > maxBytes) {
+                throw IllegalArgumentException("Backup file exceeds 10 MB limit.")
+            }
+            out.write(buffer, 0, read)
+        }
+        return out.toString(Charsets.UTF_8.name())
     }
 
     fun buildDefaultExportFileName(asCsv: Boolean): String {

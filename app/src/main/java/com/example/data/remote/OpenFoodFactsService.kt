@@ -12,9 +12,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.io.InputStreamReader
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
@@ -153,6 +153,7 @@ object OpenFoodFactsService {
     private const val FIELDS = "code,product_name,product_name_en,product_name_fr,product_name_es,brands,nutriscore_grade,nutriments,image_small_url,serving_size,serving_quantity,nova_group"
     private const val CONNECT_TIMEOUT_MS = 9_000
     private const val READ_TIMEOUT_MS = 11_000
+    internal const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024 // 2 MB hard safety cap
     private const val CACHE_MAX_ENTRIES = 60
     private const val SESSION_CACHE_MAX_ENTRIES = 40
     private const val CACHE_TTL_MS = 10 * 60 * 1000L
@@ -369,7 +370,7 @@ object OpenFoodFactsService {
             requestMethod = "GET"
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
-            instanceFollowRedirects = true
+            instanceFollowRedirects = false
             setRequestProperty("User-Agent", USER_AGENT)
             setRequestProperty("Accept", "application/json")
             setRequestProperty(
@@ -395,13 +396,29 @@ object OpenFoodFactsService {
             if (statusCode !in 200..299) {
                 throw HttpStatusException(statusCode)
             }
-            BufferedReader(InputStreamReader(connection.inputStream, Charsets.UTF_8)).use { reader ->
-                reader.readText()
+            connection.inputStream.use { stream ->
+                readStreamBounded(stream, MAX_RESPONSE_BYTES)
             }
         } finally {
             cancelHandle?.dispose()
             runCatching { connection.disconnect() }
         }
+    }
+
+    internal fun readStreamBounded(stream: InputStream, maxBytes: Int = MAX_RESPONSE_BYTES): String {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var total = 0
+        while (true) {
+            val read = stream.read(buffer)
+            if (read == -1) break
+            total += read
+            if (total > maxBytes) {
+                throw IOException("Open Food Facts response exceeded 2 MB limit.")
+            }
+            out.write(buffer, 0, read)
+        }
+        return out.toString(Charsets.UTF_8.name())
     }
 
     private fun mapUserFriendlyException(e: Exception, lang: AppLanguage): OpenFoodFactsNetworkException {

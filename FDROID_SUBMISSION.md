@@ -22,32 +22,34 @@ This document summarizes the F-Droid compliance architecture of **SteadyPace: Ge
 
 ## 3. Already Completed in This Repository
 
-- Permanent `applicationId` configured (`io.github.nknfdev.steadypace`) in `app/build.gradle.kts`.
+- Permanent `applicationId` configured (`io.github.nknfdev.steadypace`) in `app/build.gradle.kts`, static `shortcuts.xml`, and internal broadcast actions.
+- `SteadyPaceSummaryWidgetProvider` properly exported (`android:exported="true"`) for Android 12+ (`targetSdk >= 31`) widget updates.
 - Optional release signing guarded with `if (keystoreFile.exists())` and `signingConfigs.findByName("release")` so clean clones build an unsigned release APK for F-Droid.
 - Full verbatim GNU GPL v3.0 text in `LICENSE`.
-- Accurate open-data, typography (JetBrains Mono, Outfit, Plus Jakarta Sans — SIL OFL 1.1), and library attributions in `NOTICE.md`.
-- `dependenciesInfo { includeInApk = false; includeInBundle = false }` and `isCrunchPngs = false` in `app/build.gradle.kts`.
-- Release `network_security_config.xml` restricted to HTTPS + loopback (`localhost` / `127.0.0.1`) only (emulator `10.0.2.2` isolated to `src/debug/`).
+- Accurate open-data, typography (JetBrains Mono, Outfit, Plus Jakarta Sans — SIL OFL 1.1), bundled artwork, and library attributions in `NOTICE.md`.
+- `dependenciesInfo { includeInApk = false; includeInBundle = false }`, `vcsInfo { include = false }`, and `isCrunchPngs = false` in `app/build.gradle.kts`.
+- `distributionSha256Sum` pinned in `gradle/wrapper/gradle-wrapper.properties` for Gradle 9.3.1 integrity verification.
+- Unused catalog entries cleaned from `gradle/libs.versions.toml` and `okhttp` upgraded to `4.12.0`.
+- Release `network_security_config.xml` and `ByokEndpointValidator` aligned to HTTPS + loopback (`localhost` / `127.0.0.1`) only (emulator `10.0.2.2` gated to debug builds).
+- BYOK API keys encrypted at rest with Android Keystore (`AES/GCM/NoPadding`, 256-bit), HTTP redirects disabled with fail-closed 3xx handling, bounded 2 MB network/import reads, strict Gemini model-name validation, and one-time cloud consent dialog.
+- Local-only food autocomplete (zero keystroke transmission) plus explicit offline-only food search toggle and complete local erasure (including `meal_photos`, Coil disk cache, exports, and CIQUAL metadata).
+- Internal notification intent guard with app-private 256-bit token, sanitized `ACTION_SEND` text input (2,000-char cap), redacted logs, and `Log.v`/`d`/`i` stripped via R8.
 - Unused `foojay-resolver-convention` plugin removed from `settings.gradle.kts`.
 - Trilingual Fastlane metadata (`en-US`, `fr-FR`, `es-ES`) validated by automated unit tests (`FossComplianceTest`).
-- `.build-outputs/` added to `.gitignore`.
+- `.build-outputs/`, `debug.keystore.base64`, `*.jks`, and `*.keystore` added to `.gitignore`; CI workflow generates an ephemeral debug keystore and verifies `:app:assembleRelease`.
 
 ## 4. Final Upstream Git Actions Before Tagging `v1.0` & Opening F-Droid RFP
 
 Perform these final steps on your public Git repository before creating the `v1.0` tag:
 
-1. **Fix Android 12+ widget receiver export**:
-   - Set `android:exported="true"` on `SteadyPaceSummaryWidgetProvider` in `app/src/main/AndroidManifest.xml` (required for `APPWIDGET_UPDATE` when `targetSdk >= 31`).
-2. **Lock Gradle wrapper integrity & verify SDK support**:
-   - Add `distributionSha256Sum` to `gradle/wrapper/gradle-wrapper.properties` and verify that SDK 37 / AGP 9.1.1 / Kotlin 2.4.21 / Gradle 9.3.1 are supported by Debian F-Droid buildservers.
-3. **Clean up unused catalog entries, verify asset licenses & remove workspace artifacts**:
-   - Remove unused entries in `gradle/libs.versions.toml` (`camera-*`, `retrofit`, `converter-moshi`, `moshi-*`, `accompanist-permissions`, `logging-interceptor`, `datastore-preferences`, `navigation-compose`).
-   - Document the authorship and free license of `ic_equilibre_mark_1798388840240.jpg` and `img_ebm_hero_1798388840456.jpg` in `NOTICE.md`.
-   - Remove `metadata.json` (and any local keystore or workspace notes) from the public repository.
-4. **Add store screenshots & icon**:
-   - Capture phone screenshots into `fastlane/metadata/android/{en-US,fr-FR,es-ES}/images/phoneScreenshots/` (`1.png`, `2.png`, ...) and remove `.gitkeep`.
-   - Optionally add a 512×512 PNG `icon.png` in `fastlane/metadata/android/{en-US,fr-FR,es-ES}/images/`.
-5. **Verify clean release build and tag**:
+1. **Remove local workspace & keystore files from upstream Git history/tracking**:
+   - Untrack and remove `debug.keystore.base64` (`git rm --cached debug.keystore.base64 && rm -f debug.keystore.base64`) and remove `metadata.json` from the public Git repository.
+2. **Verify F-Droid buildserver toolchain support**:
+   - Confirm that F-Droid's Debian buildserver supports Android SDK 37 / AGP 9.1.1 / Kotlin 2.4.21 / Gradle 9.3.1 (or align with the latest F-Droid buildserver-supported toolchain if needed).
+3. **Add store screenshots & 512×512 PNG icon**:
+   - Capture real phone screenshots into `fastlane/metadata/android/{en-US,fr-FR,es-ES}/images/phoneScreenshots/` (`1.png`, `2.png`, ...) and remove the `.gitkeep` placeholders.
+   - Add a 512×512 PNG `icon.png` in `fastlane/metadata/android/{en-US,fr-FR,es-ES}/images/`.
+4. **Verify clean release build and tag**:
 
 ```bash
 ./gradlew :app:testDebugUnitTest :app:assembleRelease

@@ -677,4 +677,13 @@
     <string name="vm_prefs_saved">Preferencias guardadas.</string>
     <string name="vm_hc_backfill_done">Importación del historial completada.</string>
     <string name="vm_notif_off_banner">Las notificaciones están desactivadas en Android. Puedes activarlas en cualquier momento.</string>
+    <string name="off_offline_only_chip">Solo sin conexión (CIQUAL y caché)</string>
+    <string name="off_offline_only_hint">Modo solo sin conexión activo: búsqueda limitada a CIQUAL y caché local Room.</string>
+    <string name="off_online_tap_hint">Sugerencias locales al escribir; pulsa Buscar para consultar Open Food Facts en línea.</string>
+    <string name="byok_cloud_consent_title">Aviso de privacidad — IA externa (BYOK)</string>
+    <string name="byok_cloud_consent_body">Con un servidor externo, SteadyPace envía tus métricas diarias de salud (calorías, macros, pasos, sueño, tendencia de peso/EMA, bienestar, regla SI-ENTONCES) y las fotos de comidas que envíes directamente al proveedor elegido (%1$s). Puedes cambiar a Ollama local o desactivar BYOK en cualquier momento.</string>
+    <string name="byok_cloud_consent_accept">Entendido, continuar</string>
+    <string name="vm_shared_text_loaded">Texto compartido cargado en el borrador del Coach IA.</string>
+    <string name="vm_offline_food_mode_enabled">Búsqueda de alimentos solo sin conexión activada (CIQUAL y caché local).</string>
+    <string name="vm_offline_food_mode_disabled">Búsqueda en línea de Open Food Facts activada al pulsar Buscar.</string>
 </resources>

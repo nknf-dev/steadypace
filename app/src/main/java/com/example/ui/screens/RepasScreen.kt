@@ -164,7 +164,9 @@ fun RepasScreen(
     pendingMealShortcutAction: MealShortcutAction? = null,
     onConsumePendingMealShortcutAction: () -> Unit = {},
     byokEnabled: Boolean = false,
-    onOpenByokSettings: () -> Unit = {}
+    onOpenByokSettings: () -> Unit = {},
+    offlineFoodSearchOnly: Boolean = false,
+    onToggleOfflineFoodSearchOnly: (Boolean) -> Unit = {}
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
@@ -679,6 +681,8 @@ fun RepasScreen(
                 onOpenBarcodeLookup = { showBarcodeDialog = true },
                 suppressGenericNotFoundCard = barcodeLookupState is BarcodeLookupUiState.OfflineNotInRoom ||
                     barcodeLookupState is BarcodeLookupUiState.UnknownOnOpenFoodFacts,
+                offlineOnlyMode = offlineFoodSearchOnly,
+                onToggleOfflineOnlyMode = onToggleOfflineFoodSearchOnly,
                 modifier = Modifier.widthIn(max = 680.dp)
             )
         }

@@ -72,7 +72,8 @@ data class ByokAiConfig(
     val provider: ByokProvider = ByokProvider.GEMINI_REST,
     val endpointUrl: String = ByokProvider.GEMINI_REST.defaultEndpointUrl,
     val modelName: String = ByokProvider.GEMINI_REST.defaultModel,
-    val apiKey: String = ""
+    val apiKey: String = "",
+    val cloudConsentAccepted: Boolean = false
 ) {
     val isReadyForNetworkCalls: Boolean
         get() = enabled &&

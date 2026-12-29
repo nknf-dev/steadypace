@@ -1,6 +1,7 @@
 package com.example
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -95,7 +96,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         showHealthConnectRationale.value = isHealthConnectRationaleIntent(intent)
-        parseNotificationDeepLink(intent)?.let { pendingDeepLink.value = it }
+        parseNotificationDeepLink(intent, applicationContext)?.let { pendingDeepLink.value = it }
         parseSharedRecipeOrMealText(intent)?.let { pendingSharedText.value = it }
 
         enableEdgeToEdge()
@@ -117,41 +118,69 @@ class MainActivity : ComponentActivity() {
         if (isHealthConnectRationaleIntent(intent)) {
             showHealthConnectRationale.value = true
         }
-        parseNotificationDeepLink(intent)?.let { pendingDeepLink.value = it }
+        parseNotificationDeepLink(intent, applicationContext)?.let { pendingDeepLink.value = it }
         parseSharedRecipeOrMealText(intent)?.let { pendingSharedText.value = it }
     }
 
     companion object {
+        internal const val MAX_SHARED_TEXT_CHARS = 2000
+
         internal fun isHealthConnectRationaleIntent(intent: Intent?): Boolean {
             val action = intent?.action ?: return false
             return action == "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" ||
                 action == "android.intent.action.VIEW_PERMISSION_USAGE"
         }
 
-        internal fun parseNotificationDeepLink(intent: Intent?): Pair<NotificationDestination, NotificationType?>? {
+        internal fun parseNotificationDeepLink(
+            intent: Intent?,
+            context: Context? = null
+        ): Pair<NotificationDestination, NotificationType?>? {
             if (intent == null) return null
-            val destFromExtra = NotificationDestination.fromRawString(
-                intent.getStringExtra(SteadyPaceNotificationManager.EXTRA_NOTIFICATION_DESTINATION)
-            )
-            val dest = destFromExtra ?: NotificationDestination.fromUri(intent.data) ?: return null
-            val typeName = intent.getStringExtra(SteadyPaceNotificationManager.EXTRA_NOTIFICATION_TYPE)
-            val type = NotificationType.entries.firstOrNull { it.name.equals(typeName, ignoreCase = true) }
-            return dest to type
+            val isTrustedInternal = context != null &&
+                SteadyPaceNotificationManager.isTrustedInternalNotificationIntent(context, intent)
+            if (isTrustedInternal) {
+                val destFromExtra = NotificationDestination.fromRawString(
+                    intent.getStringExtra(SteadyPaceNotificationManager.EXTRA_NOTIFICATION_DESTINATION)
+                )
+                val dest = destFromExtra ?: NotificationDestination.fromUri(intent.data) ?: return null
+                val typeName = intent.getStringExtra(SteadyPaceNotificationManager.EXTRA_NOTIFICATION_TYPE)
+                val type = NotificationType.entries.firstOrNull { it.name.equals(typeName, ignoreCase = true) }
+                return dest to type
+            }
+
+            // Untrusted/external ACTION_VIEW intents (shortcuts, widget, third-party links):
+            // ignore internal extras completely so external callers cannot spoof notification telemetry or internal routing.
+            if (intent.action != Intent.ACTION_VIEW) return null
+            val destFromUri = NotificationDestination.fromUri(intent.data) ?: return null
+            return destFromUri to null
         }
 
         internal fun parseSharedRecipeOrMealText(intent: Intent?): String? {
             if (intent == null || intent.action != Intent.ACTION_SEND) return null
             val mimeType = intent.type.orEmpty()
             if (!mimeType.startsWith("text/", ignoreCase = true)) return null
-            val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim().orEmpty()
-            val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+            val subject = sanitizeSharedText(intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty())
+            val text = sanitizeSharedText(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
             val combined = when {
                 subject.isNotBlank() && text.isNotBlank() && !text.contains(subject, ignoreCase = true) -> "$subject — $text"
                 text.isNotBlank() -> text
                 subject.isNotBlank() -> subject
                 else -> return null
             }
-            return combined.take(900)
+            return combined.take(MAX_SHARED_TEXT_CHARS)
+        }
+
+        private fun sanitizeSharedText(raw: String): String {
+            if (raw.isEmpty()) return ""
+            val cleaned = buildString(raw.length.coerceAtMost(MAX_SHARED_TEXT_CHARS + 64)) {
+                for (ch in raw) {
+                    if (ch == '\n' || ch == '\t' || (ch.code >= 0x20 && ch.code != 0x7F)) {
+                        append(ch)
+                    }
+                    if (length >= MAX_SHARED_TEXT_CHARS + 64) break
+                }
+            }
+            return cleaned.trim()
         }
     }
 }
@@ -200,6 +229,7 @@ private fun EquilibreAppRoot(
     val inAppNotificationState by viewModel.inAppNotificationState.collectAsStateWithLifecycle()
     val byokConfig by viewModel.byokConfig.collectAsStateWithLifecycle()
     val byokTestState by viewModel.byokTestState.collectAsStateWithLifecycle()
+    val offlineFoodSearchOnly by viewModel.offlineFoodSearchOnly.collectAsStateWithLifecycle()
 
     var hasNotificationPermission by remember {
         mutableStateOf(SteadyPaceNotificationManager.hasNotificationPermission(context))
@@ -475,7 +505,8 @@ private fun EquilibreAppRoot(
                                             viewModel.updateByokConfig { it.copy(apiKey = key) }
                                         },
                                         onClearByokApiKey = { viewModel.clearByokApiKey() },
-                                        onTestByokConnection = { viewModel.testByokConnection() }
+                                        onTestByokConnection = { viewModel.testByokConnection() },
+                                        onAcceptByokCloudConsent = { viewModel.acceptByokCloudConsent() }
                                     )
                                 }
                                 OverlayScreen.GOALS_PROFILE -> {
@@ -546,7 +577,9 @@ private fun EquilibreAppRoot(
                                             pendingMealShortcutAction = pendingMealShortcutAction,
                                             onConsumePendingMealShortcutAction = { viewModel.consumePendingMealShortcutAction() },
                                             byokEnabled = byokConfig.isReadyForNetworkCalls,
-                                            onOpenByokSettings = { overlayScreen = OverlayScreen.TECHNICAL_SETTINGS }
+                                            onOpenByokSettings = { overlayScreen = OverlayScreen.TECHNICAL_SETTINGS },
+                                            offlineFoodSearchOnly = offlineFoodSearchOnly,
+                                            onToggleOfflineFoodSearchOnly = { viewModel.setOfflineFoodSearchOnly(it) }
                                         )
                                         2 -> SuiviScreen(
                                             uiState = uiState,

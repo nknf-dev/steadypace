@@ -9,7 +9,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="steadypace://meals/scan"
-            android:targetPackage="com.aistudio.equilibre.m7k2vr"
+            android:targetPackage="io.github.nknfdev.steadypace"
             android:targetClass="com.example.MainActivity" />
     </shortcut>
 
@@ -22,7 +22,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="steadypace://meals/quick-add"
-            android:targetPackage="com.aistudio.equilibre.m7k2vr"
+            android:targetPackage="io.github.nknfdev.steadypace"
             android:targetClass="com.example.MainActivity" />
     </shortcut>
 
@@ -35,7 +35,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="steadypace://coach"
-            android:targetPackage="com.aistudio.equilibre.m7k2vr"
+            android:targetPackage="io.github.nknfdev.steadypace"
             android:targetClass="com.example.MainActivity" />
     </shortcut>
 </shortcuts>

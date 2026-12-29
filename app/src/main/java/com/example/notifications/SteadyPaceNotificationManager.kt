@@ -13,9 +13,13 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.example.BuildConfig
 import com.example.MainActivity
 import com.example.R
 import com.example.domain.AppLanguage
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
 
 /**
  * Central Android Notification builder and dispatcher for SteadyPace: Gentle Weight & Meal Coach.
@@ -26,7 +30,44 @@ object SteadyPaceNotificationManager {
 
     const val EXTRA_NOTIFICATION_DESTINATION = "extra_steadypace_destination"
     const val EXTRA_NOTIFICATION_TYPE = "extra_steadypace_notification_type"
-    const val ACTION_QUICK_ADD_WATER = "com.example.notifications.ACTION_QUICK_ADD_WATER"
+    const val EXTRA_INTERNAL_TOKEN = "extra_steadypace_internal_token"
+    const val ACTION_QUICK_ADD_WATER = "${BuildConfig.APPLICATION_ID}.ACTION_QUICK_ADD_WATER"
+    const val ACTION_INTERNAL_NOTIFICATION_OPEN = "${BuildConfig.APPLICATION_ID}.ACTION_INTERNAL_NOTIFICATION_OPEN"
+    private const val INTERNAL_GUARD_PREFS = "steadypace_internal_intent_guard"
+    private const val KEY_INTERNAL_TOKEN = "internal_notification_token"
+
+    internal fun getOrCreateInternalToken(context: Context): String {
+        val prefs = context.applicationContext.getSharedPreferences(INTERNAL_GUARD_PREFS, Context.MODE_PRIVATE)
+        val existing = prefs.getString(KEY_INTERNAL_TOKEN, null)
+        if (!existing.isNullOrBlank()) return existing
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        val generated = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        prefs.edit().putString(KEY_INTERNAL_TOKEN, generated).apply()
+        return generated
+    }
+
+    internal fun isTrustedInternalNotificationIntent(context: Context, intent: Intent?): Boolean {
+        if (intent == null) return false
+        if (intent.action != ACTION_INTERNAL_NOTIFICATION_OPEN) return false
+        val provided = intent.getStringExtra(EXTRA_INTERNAL_TOKEN) ?: return false
+        val expected = context.applicationContext
+            .getSharedPreferences(INTERNAL_GUARD_PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_INTERNAL_TOKEN, null)
+            ?: return false
+        return MessageDigest.isEqual(
+            provided.toByteArray(Charsets.UTF_8),
+            expected.toByteArray(Charsets.UTF_8)
+        )
+    }
+
+    fun clearInternalToken(context: Context) {
+        context.applicationContext
+            .getSharedPreferences(INTERNAL_GUARD_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .apply()
+    }
 
     fun hasNotificationPermission(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
@@ -128,17 +169,26 @@ object SteadyPaceNotificationManager {
         }
     }
 
+    internal fun buildDeepLinkIntent(
+        context: Context,
+        destination: NotificationDestination,
+        type: NotificationType
+    ): Intent = Intent(context, MainActivity::class.java).apply {
+        action = ACTION_INTERNAL_NOTIFICATION_OPEN
+        data = Uri.parse(destination.deepLinkUri)
+        flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        putExtra(EXTRA_INTERNAL_TOKEN, getOrCreateInternalToken(context))
+        putExtra(EXTRA_NOTIFICATION_DESTINATION, destination.name)
+        putExtra(EXTRA_NOTIFICATION_TYPE, type.name)
+    }
+
     private fun buildDeepLinkPendingIntent(
         context: Context,
         destination: NotificationDestination,
         type: NotificationType,
         requestCode: Int
     ): PendingIntent {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(destination.deepLinkUri), context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(EXTRA_NOTIFICATION_DESTINATION, destination.name)
-            putExtra(EXTRA_NOTIFICATION_TYPE, type.name)
-        }
+        val intent = buildDeepLinkIntent(context, destination, type)
         return PendingIntent.getActivity(
             context,
             requestCode,

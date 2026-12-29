@@ -12,11 +12,13 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.ResponseBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -115,13 +117,13 @@ class ByokHttpAiClient(
         if (endpointCheck is ByokEndpointValidation.Invalid) {
             return@withContext ByokConnectionTestResult(false, endpointCheck.message(lang))
         }
-        if (config.modelName.isBlank()) {
+        if (config.modelName.isBlank() || !isValidModelName(config.modelName)) {
             return@withContext ByokConnectionTestResult(
                 false,
                 when (lang) {
-                    AppLanguage.EN -> "Specify a model name."
-                    AppLanguage.FR -> "Indiquez un nom de modèle."
-                    AppLanguage.ES -> "Indica un nombre de modelo."
+                    AppLanguage.EN -> "Specify a valid model name (letters, digits, '.', '_', ':', '/', '-')."
+                    AppLanguage.FR -> "Indiquez un nom de modèle valide (lettres, chiffres, '.', '_', ':', '/', '-')."
+                    AppLanguage.ES -> "Indica un nombre de modelo válido (letras, dígitos, '.', '_', ':', '/', '-')."
                 }
             )
         }
@@ -228,12 +230,12 @@ class ByokHttpAiClient(
         if (endpointCheck is ByokEndpointValidation.Invalid) {
             throw ByokNotConfiguredException(endpointCheck.message(lang))
         }
-        if (cfg.modelName.isBlank()) {
+        if (cfg.modelName.isBlank() || !isValidModelName(cfg.modelName)) {
             throw ByokNotConfiguredException(
                 when (lang) {
-                    AppLanguage.EN -> "No AI model configured in BYOK settings."
-                    AppLanguage.FR -> "Aucun modèle IA configuré dans les paramètres BYOK."
-                    AppLanguage.ES -> "No hay ningún modelo de IA configurado en los ajustes BYOK."
+                    AppLanguage.EN -> "Invalid or missing AI model name in BYOK settings."
+                    AppLanguage.FR -> "Nom de modèle IA invalide ou manquant dans les paramètres BYOK."
+                    AppLanguage.ES -> "Nombre de modelo de IA no válido o ausente en los ajustes BYOK."
                 }
             )
         }
@@ -430,7 +432,10 @@ class ByokHttpAiClient(
     private suspend fun executeForString(request: Request, lang: AppLanguage): String {
         val response = awaitCall(httpClient.newCall(request))
         response.use { res ->
-            val bodyStr = res.body?.string().orEmpty()
+            if (res.code in 300..399) {
+                throw mapHttpError(res.code, "", lang)
+            }
+            val bodyStr = readBoundedBody(res.body, MAX_RESPONSE_BYTES)
             if (!res.isSuccessful) {
                 throw mapHttpError(res.code, bodyStr, lang)
             }
@@ -445,14 +450,17 @@ class ByokHttpAiClient(
     ) {
         val response = awaitCall(httpClient.newCall(request))
         response.use { res ->
+            if (res.code in 300..399) {
+                throw mapHttpError(res.code, "", lang)
+            }
             if (!res.isSuccessful) {
-                val errBody = res.body?.string().orEmpty()
+                val errBody = runCatching { readBoundedBody(res.body, MAX_ERROR_BODY_BYTES) }.getOrDefault("")
                 throw mapHttpError(res.code, errBody, lang)
             }
             val body = res.body ?: return
             val contentType = res.header("Content-Type").orEmpty().lowercase()
             if (contentType.contains("application/json") && !contentType.contains("event-stream")) {
-                val whole = body.string()
+                val whole = readBoundedBody(body, MAX_RESPONSE_BYTES)
                 if (whole.isNotBlank()) onDataJson(whole)
                 return
             }
@@ -460,10 +468,15 @@ class ByokHttpAiClient(
             val reader = body.charStream().buffered()
             val nonSseFallback = StringBuilder()
             var sawSseLine = false
+            var totalCharsRead = 0
 
             while (true) {
                 currentCoroutineContext().ensureActive()
                 val line = reader.readLine() ?: break
+                totalCharsRead += line.length + 1
+                if (totalCharsRead > MAX_RESPONSE_BYTES) {
+                    throw IOException("AI streaming response exceeded 2 MB safety limit.")
+                }
                 val trimmed = line.trim()
                 if (trimmed.isEmpty() || trimmed.startsWith(":")) continue
                 if (trimmed.startsWith("data:")) {
@@ -504,6 +517,14 @@ class ByokHttpAiClient(
     private fun mapHttpError(code: Int, rawBody: String, lang: AppLanguage): IOException {
         val detail = extractProviderErrorMessage(rawBody)
         return when (code) {
+            in 300..399 -> AiRemoteHttpException(
+                code,
+                when (lang) {
+                    AppLanguage.EN -> "HTTP redirects are blocked for security (HTTP $code). Verify your exact API endpoint URL."
+                    AppLanguage.FR -> "Les redirections HTTP sont bloquées par sécurité (HTTP $code). Vérifiez l'URL exacte de votre endpoint API."
+                    AppLanguage.ES -> "Las redirecciones HTTP están bloqueadas por seguridad (HTTP $code). Verifica la URL exacta de tu endpoint API."
+                }
+            )
             429 -> AiQuotaExceededException(
                 when (lang) {
                     AppLanguage.EN -> "AI provider rate limit or quota reached (HTTP 429)."
@@ -545,6 +566,9 @@ class ByokHttpAiClient(
         private const val USER_AGENT = "SteadyPaceCoach-FOSS/1.0 (Android)"
         private const val MEAL_PARSE_MAX_TOKENS = 900
         private const val COACH_CHAT_MAX_TOKENS = 450
+        internal const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024 // 2 MB hard safety cap
+        private const val MAX_ERROR_BODY_BYTES = 64 * 1024
+        private val MODEL_NAME_REGEX = Regex("^[A-Za-z0-9._:/-]+$")
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
         fun defaultOkHttpClient(): OkHttpClient = OkHttpClient.Builder()
@@ -552,17 +576,66 @@ class ByokHttpAiClient(
             .readTimeout(45, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
             .callTimeout(60, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
             .retryOnConnectionFailure(true)
             .build()
+
+        internal fun isValidModelName(rawModelName: String): Boolean {
+            val clean = rawModelName.trim().removePrefix("models/")
+            if (clean.isEmpty() || clean.length > 120) return false
+            if (!MODEL_NAME_REGEX.matches(clean)) return false
+            if (clean.contains("..") || clean.contains("//")) return false
+            if (clean.startsWith("/") || clean.endsWith("/")) return false
+            return true
+        }
+
+        internal fun readBoundedBody(body: ResponseBody?, maxBytes: Int = MAX_RESPONSE_BYTES): String {
+            if (body == null) return ""
+            val contentLength = body.contentLength()
+            if (contentLength > maxBytes) {
+                throw IOException("AI provider response exceeded ${maxBytes / (1024 * 1024)} MB safety limit.")
+            }
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(8 * 1024)
+            var total = 0
+            body.byteStream().use { input ->
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    total += read
+                    if (total > maxBytes) {
+                        throw IOException("AI provider response exceeded ${maxBytes / (1024 * 1024)} MB safety limit.")
+                    }
+                    out.write(buffer, 0, read)
+                }
+            }
+            return out.toString(Charsets.UTF_8.name())
+        }
 
         internal fun buildGeminiUrl(baseEndpoint: String, modelName: String, stream: Boolean): String {
             val cleanBase = baseEndpoint.trim().trimEnd('/')
             val cleanModel = modelName.trim().removePrefix("models/")
-            return if (stream) {
-                "$cleanBase/models/$cleanModel:streamGenerateContent?alt=sse"
-            } else {
-                "$cleanBase/models/$cleanModel:generateContent"
+            require(isValidModelName(cleanModel)) { "Invalid Gemini model name." }
+
+            val parsedBase = cleanBase.toHttpUrlOrNull()
+                ?: throw IllegalArgumentException("Invalid BYOK endpoint URL.")
+            val builder = parsedBase.newBuilder()
+                .addPathSegment("models")
+
+            val segments = cleanModel.split('/')
+            val action = if (stream) "streamGenerateContent" else "generateContent"
+            segments.forEachIndexed { idx, segment ->
+                if (idx == segments.lastIndex) {
+                    builder.addPathSegment("$segment:$action")
+                } else {
+                    builder.addPathSegment(segment)
+                }
             }
+            if (stream) {
+                builder.addQueryParameter("alt", "sse")
+            }
+            return builder.build().toString()
         }
 
         internal fun buildOpenAiChatUrl(baseEndpoint: String): String {

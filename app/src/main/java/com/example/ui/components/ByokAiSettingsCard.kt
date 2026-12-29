@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WifiTethering
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -34,6 +35,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,13 +71,68 @@ fun ByokAiSettingsCard(
     onUpdateApiKey: (String) -> Unit,
     onClearApiKey: () -> Unit,
     onTestConnection: () -> Unit,
+    onAcceptCloudConsent: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val s = LocalAppStrings.current
     var showApiKey by remember { mutableStateOf(false) }
+    var pendingCloudConsentAction by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
 
     val endpointValidation = remember(config.endpointUrl) {
         ByokEndpointValidator.validate(config.endpointUrl)
+    }
+
+    fun isNonLoopbackUrl(url: String): Boolean {
+        val check = ByokEndpointValidator.validate(url)
+        return check is ByokEndpointValidation.Valid && !check.isLoopback
+    }
+
+    fun requestCloudConsentOrRun(providerLabel: String, action: () -> Unit) {
+        if (config.cloudConsentAccepted) {
+            action()
+        } else {
+            pendingCloudConsentAction = providerLabel to action
+        }
+    }
+
+    pendingCloudConsentAction?.let { (providerLabel, action) ->
+        AlertDialog(
+            onDismissRequest = { pendingCloudConsentAction = null },
+            modifier = Modifier.testTag("byok_cloud_consent_dialog"),
+            title = {
+                Text(
+                    text = s.byokCloudConsentTitle,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                Text(
+                    text = s.byokCloudConsentBody(providerLabel),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingCloudConsentAction = null },
+                    modifier = Modifier.testTag("byok_cloud_consent_cancel")
+                ) {
+                    Text(s.cancel)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onAcceptCloudConsent()
+                        pendingCloudConsentAction = null
+                        action()
+                    },
+                    modifier = Modifier.testTag("byok_cloud_consent_confirm")
+                ) {
+                    Text(s.byokCloudConsentAccept)
+                }
+            }
+        )
     }
 
     Card(
@@ -118,7 +175,15 @@ fun ByokAiSettingsCard(
                 }
                 Switch(
                     checked = config.enabled,
-                    onCheckedChange = onToggleEnabled,
+                    onCheckedChange = { wantEnabled ->
+                        if (wantEnabled && isNonLoopbackUrl(config.endpointUrl) && !config.cloudConsentAccepted) {
+                            requestCloudConsentOrRun(config.provider.label(s.lang)) {
+                                onToggleEnabled(true)
+                            }
+                        } else {
+                            onToggleEnabled(wantEnabled)
+                        }
+                    },
                     modifier = Modifier.testTag("byok_enable_switch")
                 )
             }
@@ -143,7 +208,15 @@ fun ByokAiSettingsCard(
                     ByokProvider.entries.forEach { provider ->
                         FilterChip(
                             selected = config.provider == provider,
-                            onClick = { onSelectProvider(provider) },
+                            onClick = {
+                                if (isNonLoopbackUrl(provider.defaultEndpointUrl) && !config.cloudConsentAccepted) {
+                                    requestCloudConsentOrRun(provider.label(s.lang)) {
+                                        onSelectProvider(provider)
+                                    }
+                                } else {
+                                    onSelectProvider(provider)
+                                }
+                            },
                             label = { Text(provider.label(s.lang)) },
                             modifier = Modifier.testTag("byok_provider_${provider.id}")
                         )
@@ -152,7 +225,15 @@ fun ByokAiSettingsCard(
 
                 OutlinedTextField(
                     value = config.endpointUrl,
-                    onValueChange = onUpdateEndpoint,
+                    onValueChange = { nextUrl ->
+                        if (isNonLoopbackUrl(nextUrl) && !isNonLoopbackUrl(config.endpointUrl) && !config.cloudConsentAccepted) {
+                            requestCloudConsentOrRun(nextUrl.trim()) {
+                                onUpdateEndpoint(nextUrl)
+                            }
+                        } else {
+                            onUpdateEndpoint(nextUrl)
+                        }
+                    },
                     label = { Text(s.byokEndpointLabel) },
                     singleLine = true,
                     isError = endpointValidation is ByokEndpointValidation.Invalid,

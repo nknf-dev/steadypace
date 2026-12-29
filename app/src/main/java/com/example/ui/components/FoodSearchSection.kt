@@ -34,6 +34,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -120,6 +121,8 @@ fun OnlineFoodSearchHeader(
     onSaveOfflineDraft: (String) -> Unit,
     onOpenBarcodeLookup: () -> Unit = {},
     suppressGenericNotFoundCard: Boolean = false,
+    offlineOnlyMode: Boolean = false,
+    onToggleOfflineOnlyMode: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val s = LocalAppStrings.current
@@ -238,6 +241,38 @@ fun OnlineFoodSearchHeader(
                 }
             }
         }
+
+        // Privacy control: toggle strict offline-only food search (CIQUAL + local Room cache only)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = offlineOnlyMode,
+                onClick = { onToggleOfflineOnlyMode(!offlineOnlyMode) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.CloudOff,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
+                label = {
+                    Text(
+                        text = s.offOfflineOnlyChip,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                modifier = Modifier.testTag("food_offline_only_chip")
+            )
+        }
+        Text(
+            text = if (offlineOnlyMode) s.offOfflineOnlyHint else s.offOnlineTapHint,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
         // Smart Autocomplete Dropdown List (borderless tonal elevation)
         if (autocompleteSuggestions.isNotEmpty() && query.trim().length >= 2) {
